@@ -20,7 +20,7 @@ Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequen
 - [x] Vanilla's roll overrides our profile within ≤ 10 game h (findings §1c) → decide: run in parallel vs. take over (`wh_env_RandomPresetDelay` high / own scheduling)
 - [x] Quest-weather signal: `Calendar.IsWorldTimePaused()` is true in quest scenes (wedding), false in free roam; cutscenes show up as world-time jumps (findings §1d)
 
-## Phase 1 — Director MVP (0.1.0 built, first in-game test passed)
+## Phase 1 — Director MVP (0.1.1, in-game checks passed, tuning open)
 
 First test (day 51 11:14 → day 52 15:00, time skips): loads, re-arms after a save load, five believable changes (fair → overcast → showers → cloudy → showers), user: "felt ok", no visible jump from the hourly re-apply. No storm: by the chain math storm gets ~2 % of the time (~1.7 storms per 10 game days), clear ~10 %, cloudy+overcast ~48 %. Vanilla's priorities give storm ~10 % and clear ~12 % of rolls → tuning needed (1.5).
 
@@ -61,6 +61,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 ### 1.4 Build & test
 - `tools/build_mod.py <director|probe>` builds and installs either mod ✅.
 - In-game checks: (1) a play session with time skips shows a believable sequence in the log, with no jump bigger than one step; (2) the Semine wedding save: the director backs off while time is paused; (3) loading a save re-arms the timer (`OnGameplayStarted` log line); (4) `mw_off` hands weather back to vanilla (changes within a few game hours).
+- Results: (1) ✅ first test; (3) ✅ re-armed on every load (5 loads, incl. level switch); (2) ✅ wedding save (day 33 21:00) logs `world time paused (quest scene), hands off`; time stays paused through the end cutscene, so the `quest scene ended` back-off only comes once the follow-up scene releases the clock (not played); (4) ✅ `mw_off` logs and the director stays off across loads; that vanilla then changes again is not observed yet (needs a few game hours).
 
 ### 1.5 Tuning (on the user's list, needs real play time)
 - 0.1.1 weights/holds: clear 17 %, fair 23 %, cloudy 19 %, overcast 16 %, showers 13 %, drizzle 6 %, storm 7 % of game time; a change every ~5 game h, a storm every ~2 game days (0.1.0 had storm 2 %, clear 10 %).

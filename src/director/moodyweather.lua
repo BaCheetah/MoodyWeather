@@ -1,7 +1,7 @@
 -- MoodyWeather: weather director for Kingdom Come: Deliverance II.
 -- Replaces vanilla's independent random weather with a chain that develops
 -- (clear -> fair -> cloudy -> overcast -> showers -> storm and back) with a daily rhythm
--- (morning mist that burns off, afternoon storms that build up, quiet nights),
+-- (night fog that burns off in the morning, afternoon storms that build up, rare flash storms),
 -- blends every change softly and backs off whenever a quest holds the scene.
 --
 -- How it works (measured facts: docs/findings-phase0.md):
@@ -13,7 +13,7 @@
 --     Then we touch nothing and wait a while afterwards.
 --   * Timers die when a save is loaded (§1d): re-armed on every OnGameplayStarted.
 --
--- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_lock [0|1], mw_off, mw_on.
+-- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on.
 -- Log tag in kcd.log: [MoodyWeather].
 
 MoodyWeather = MoodyWeather or {}
@@ -27,9 +27,9 @@ local M = MoodyWeather
 -- `profiles`: vanilla profile name, weight, blend (vanilla BlendTime, game hours).
 -- `hold`: how long the group stays, game hours (min, max).
 -- `holdUntil`: instead of a duration, the group ends at a clock time (random between the two hours);
---   used for morning mist that burns off by mid-morning.
+--   used for night fog that burns off by mid-morning.
 local GROUPS = {
-	{ id = "clear",    level = 1, hold = { 4, 9 },     profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
+	{ id = "clear",    level = 1, hold = { 3, 6 },     profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
 	{ id = "fair",     level = 2, hold = { 3, 7 },     profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
 	{ id = "mist",     level = 2, hold = { 0.5, 1 },   holdUntil = { 8.5, 10.5 }, profiles = { { "foggy_drizzly_B", 0.85, 1.5 }, { "foggy_drizzly", 0.15, 1.5 } } },
 	{ id = "cloudy",   level = 3, hold = { 2, 5 },     profiles = { { "cloudy_no_rain", 0.5, 1.5 }, { "cloudy_no_rain_B", 0.6, 1.5 }, { "cloudy_no_rain_C", 0.2, 1 } } },
@@ -43,30 +43,85 @@ local GROUPS = {
 -- Mostly one step, rarely two, never from clear straight into rain. Staying in a group picks
 -- another variant. Storms mostly build up through `brewing` (dark sky and wind, no rain yet).
 -- Check the long-run result with: python -I tools/weather_sim.py
+-- `mist` is not in here: it only comes from the night fog roll (NIGHT_FOG below).
 local NEXT = {
-	clear    = { clear = 3, fair = 5, cloudy = 1, mist = 1 },
-	fair     = { clear = 3, fair = 2, cloudy = 4, overcast = 1, mist = 1 },
-	mist     = { clear = 2, fair = 5, cloudy = 2 },
-	cloudy   = { fair = 3, cloudy = 1, overcast = 3, showers = 2, brewing = 0.5, mist = 1 },
-	overcast = { cloudy = 2, overcast = 1, showers = 2, brewing = 3, mist = 1 },
-	showers  = { fair = 1, cloudy = 2, overcast = 1, showers = 1, brewing = 1, storm = 1 },
+	clear    = { clear = 2, fair = 5, cloudy = 2 },
+	fair     = { clear = 3, fair = 2, cloudy = 5, overcast = 1 },
+	mist     = { clear = 2, fair = 5, cloudy = 3 },
+	cloudy   = { fair = 3, cloudy = 1.5, overcast = 3, showers = 1.2, brewing = 0.4 },
+	overcast = { cloudy = 3, overcast = 1, showers = 1.5, brewing = 2 },
+	showers  = { fair = 1.5, cloudy = 2.5, overcast = 1, showers = 0.7, brewing = 0.7, storm = 0.7 },
 	brewing  = { storm = 6, showers = 2, overcast = 1 },
-	storm    = { cloudy = 1, overcast = 2, showers = 4 },
+	storm    = { fair = 0.5, cloudy = 2, overcast = 2, showers = 3 },
 }
 
 -- Time-of-day moods: multipliers on the transition weights (by target group) and on the hold.
 -- The window is taken at the hour a change happens. Windows wrap around midnight.
 local MOODS = {
-	{ name = "night",        from = 22, to = 1,  hold = 1.5, mult = { mist = 0, brewing = 0.4, storm = 0.5 } },
-	{ name = "before dawn",  from = 1,  to = 5,  hold = 1,   mult = { mist = 10, brewing = 0.3, storm = 0.5 } },
-	{ name = "morning",      from = 5,  to = 9,  hold = 1,   mult = { mist = 5, brewing = 0.3, storm = 0.5 } },
-	{ name = "late morning", from = 9,  to = 12, hold = 1,   mult = { mist = 0, cloudy = 1.5, overcast = 1.3, brewing = 1.5 } },
-	{ name = "afternoon",    from = 12, to = 18, hold = 0.8, mult = { mist = 0, clear = 0.6, cloudy = 1.3, overcast = 1.5, brewing = 5, storm = 2, showers = 1.3 } },
-	{ name = "evening",      from = 18, to = 22, hold = 1,   mult = { mist = 0, clear = 1.5, fair = 1.2, brewing = 0.5, storm = 1.5 } },
+	{ name = "night",        from = 22, to = 1,  hold = 1.2, mult = { brewing = 0.4, storm = 0.5 } },
+	{ name = "before dawn",  from = 1,  to = 5,  hold = 1,   mult = { clear = 1.5, brewing = 0.3, storm = 0.5 } },
+	{ name = "morning",      from = 5,  to = 9,  hold = 1,   mult = { brewing = 0.3, storm = 0.5 } },
+	{ name = "late morning", from = 9,  to = 12, hold = 1,   mult = { cloudy = 1.5, overcast = 1.3, brewing = 1.5 } },
+	{ name = "afternoon",    from = 12, to = 18, hold = 0.8, mult = { clear = 0.5, cloudy = 1.3, overcast = 1.5, brewing = 5, storm = 2, showers = 1.3 } },
+	{ name = "evening",      from = 18, to = 22, hold = 1,   mult = { clear = 1.5, fair = 1.2, brewing = 0.5, storm = 1.5 } },
+}
+local MAX_HOLD_H = 6            -- no hold (after the mood factor) is longer than this
+
+-- Night fog: once per night, at a random clock time in `at`, the weather may turn to mist,
+-- even in the middle of a hold (radiation fog forms on clear, calm nights). `chance` by the
+-- current group; `unknown` = after a load, only if it is dry. Mist burns off at its holdUntil.
+local NIGHT_FOG = { at = { 2, 4.5 }, chance = { clear = 0.4, fair = 0.25, cloudy = 0.1, unknown = 0.15 } }
+
+-- Flash storm: a rare afternoon squall. When a change happens inside the window from one of the
+-- `from` groups, with `chance` the director runs these steps instead of the chain:
+-- { group, blend h, hold h (min, max) }. Afterwards the chain continues from the last step.
+local FLASH = {
+	window = { 13, 18 }, from = { fair = true, cloudy = true }, chance = 0.12,
+	steps = { { "brewing", 0.5, { 0.4, 0.6 } }, { "storm", 0.75, { 1, 1.5 } }, { "fair", 1, { 2, 4 } } },
 }
 
+-- Weather situations (Wetterlagen): a hidden large-scale state above the chain, like the
+-- pressure systems that drive real weather in central Europe. Each lasts `len` game hours
+-- (min, max), then moves on by `next` (weights). Its effects on every change:
+--   mult   multipliers on the target groups (on top of the time-of-day moods)
+--   up     multiplier for targets above the current level (a rising trend: weather builds up)
+--   down   multiplier for targets below the current level (a falling trend: weather clears)
+--   hold   factor on holds (slow fronts change less often)
+--   fog    factor on the night fog chance, flash = factor on the flash storm chance
+--   kick   on entry, the next change comes within this many game hours (a front arrives)
+-- Typical cycle: high (fair, fog nights, afternoon heat storms) -> warm front (clouds thicken
+-- slowly into steady rain) -> cold front (fast, short, stormy) -> rear side (showers, then
+-- clearing, clear air) -> high again; sometimes the next front follows right away.
+local REGIMES = {
+	{ id = "high", len = { 18, 48 }, next = { warm = 4, high = 1 },
+	  mult = { clear = 1.2, fair = 1.1, overcast = 0.8, showers = 0.4, brewing = 0.7, storm = 0.5 },
+	  up = 0.8, down = 1.3, hold = 1.1, fog = 1.2, flash = 1.5 },
+	{ id = "warm", len = { 10, 20 }, next = { cold = 4, high = 1 },
+	  mult = { clear = 0.2, fair = 0.4, overcast = 2.5, showers = 2, brewing = 0.3, storm = 0.3 },
+	  up = 2.5, down = 0.3, hold = 1.2, fog = 0.6, flash = 0 },
+	{ id = "cold", len = { 4, 10 }, next = { rear = 1 },
+	  mult = { clear = 0.2, fair = 0.4, brewing = 2.5, storm = 3, showers = 1.5 },
+	  up = 2.5, down = 0.5, hold = 0.7, fog = 0.3, flash = 0, kick = { 0.3, 1.5 } },
+	{ id = "rear", len = { 12, 30 }, next = { high = 3, warm = 1 },
+	  mult = { clear = 1, fair = 1.2, cloudy = 1.4, overcast = 0.8, brewing = 0.3, storm = 0.2 },
+	  up = 0.5, down = 2, hold = 0.9, fog = 0.8, flash = 0.5 },
+}
+-- Situation after a load (unknown), by whether it rains right now.
+local REGIME_START_DRY = { high = 3, warm = 1.5, rear = 1.5 }
+local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
+
+-- Wet ground: night fog is more likely when it rained within this many game hours.
+local WET_GROUND_H = 12
+local WET_GROUND_FOG = 1.5
+local RAIN_SEEN = 0.1           -- rain intensity that counts as "it rained"
+
+-- At night the sky is dark, so a cloud field rebuild is hardly visible: when a blend ends inside
+-- this window, the clouds are rebuilt to match the new profile at once (they otherwise drift in
+-- slowly). nil = never.
+local REBUILD_NIGHT = { 23, 4 }
+
 -- Where to start when the current weather is unknown (after a load or a quest scene).
-local START_DRY = { fair = 3, cloudy = 3, overcast = 1, mist = 1 }
+local START_DRY = { fair = 3, cloudy = 4, overcast = 1.5 }
 local START_WET = { overcast = 1, showers = 3, brewing = 1 }
 local WET_RAIN = 0.3            -- rain intensity above which "unknown" counts as wet
 
@@ -133,12 +188,15 @@ end
 
 local function hourOf(t) return t - math.floor(t / 24) * 24 end
 
+local function inWindow(h, a, b)
+	if a <= b then return h >= a and h < b end
+	return h >= a or h < b
+end
+
 local function moodAt(t)
 	local h = hourOf(t)
 	for _, m in ipairs(MOODS) do
-		if (m.from <= m.to and h >= m.from and h < m.to) or (m.from > m.to and (h >= m.from or h < m.to)) then
-			return m
-		end
+		if inWindow(h, m.from, m.to) then return m end
 	end
 	return { name = "-", hold = 1, mult = {} }
 end
@@ -185,8 +243,29 @@ local S = M.s
 -- S.backoff      text: why we are waiting (nil = not waiting)
 -- S.locked       true = no changes, keep holding the current profile
 -- S.enabled      false = hands off, vanilla runs the weather
+-- S.fogRollAt    world hours of the next night fog roll
+-- S.queue        remaining flash storm steps (nil = none)
+-- S.rebuildDue   rebuild the clouds when the current blend ends (night)
+-- S.regime       id of the current weather situation (REGIMES)
+-- S.regimeEndsAt world hours when the situation moves on
+-- S.lastRainAt   world hours when it last rained (wet ground for night fog)
 
 if S.enabled == nil then S.enabled = true end
+
+local REGIME_BY_ID = {}
+for _, r in ipairs(REGIMES) do REGIME_BY_ID[r.id] = r end
+
+local function regime() return REGIME_BY_ID[S.regime] or REGIME_BY_ID.high end
+
+-- Enter a weather situation now. A front with `kick` pulls the next change closer.
+local function setRegime(id, now, why)
+	local r = REGIME_BY_ID[id]
+	S.regime, S.regimeEndsAt = id, now + rand(r.len[1], r.len[2])
+	if r.kick and S.nextChangeAt and not S.locked and not S.backoff then
+		S.nextChangeAt = math.min(S.nextChangeAt, now + rand(r.kick[1], r.kick[2]))
+	end
+	log("%s  weather situation: %s (%s, until %s)", clock(now), id, why, clock(S.regimeEndsAt))
+end
 
 local function pickProfile(groupId, avoid)
 	local g = GROUP_BY_ID[groupId]
@@ -206,14 +285,23 @@ local function holdFor(g, startAt)
 		if wait < 0 then wait = wait + 24 end
 		if wait <= 12 then return math.max(wait, g.hold[1]) end
 	end
-	return rand(g.hold[1], g.hold[2]) * moodAt(startAt).hold
+	return math.min(rand(g.hold[1], g.hold[2]) * moodAt(startAt).hold * regime().hold, MAX_HOLD_H)
 end
 
--- Apply a profile now and schedule the next change after its blend + a hold.
-local function apply(name, blendH, reason, now)
+-- Next night fog roll after `now`: a random clock time inside NIGHT_FOG.at.
+local function nextFogRoll(now)
+	local day = math.floor(now / 24)
+	local t = day * 24 + rand(NIGHT_FOG.at[1], NIGHT_FOG.at[2])
+	if t <= now then t = t + 24 end
+	return t
+end
+
+-- Apply a profile now and schedule the next change after its blend + a hold
+-- (`holdH` given = fixed hold, otherwise from the group and mood).
+local function apply(name, blendH, reason, now, holdH)
 	local info = PROFILE[name]
 	local g = GROUP_BY_ID[info.group]
-	local hold = holdFor(g, now + blendH)
+	local hold = holdH or holdFor(g, now + blendH)
 	if not blendTo(name, blendH) then return end
 	local from = S.profile or "unknown"
 	S.profile = name
@@ -221,27 +309,77 @@ local function apply(name, blendH, reason, now)
 	S.blendEndsAt = now + blendH
 	S.nextChangeAt = S.blendEndsAt + hold
 	S.backoff = nil
-	log("%s  %s -> %s (%s, %s, blend %.1f h, hold %.1f h, next %s)",
-		clock(now), from, name, reason, moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
+	S.rebuildDue = REBUILD_NIGHT ~= nil and inWindow(hourOf(S.blendEndsAt), REBUILD_NIGHT[1], REBUILD_NIGHT[2])
+	log("%s  %s -> %s (%s, %s, %s, blend %.1f h, hold %.1f h, next %s)",
+		clock(now), from, name, reason, S.regime or "-", moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
 end
 
-local function change(now, reason)
-	local fromGroup = S.profile and PROFILE[S.profile].group
-	local mood = moodAt(now)
-	local base = fromGroup and NEXT[fromGroup] or (rain() > WET_RAIN and START_WET or START_DRY)
-	local toGroup = weighted(moodWeights(base, mood))
-	local name = pickProfile(toGroup, S.profile)
+local function farBlend(name, fromGroup, toGroup)
 	local blendH = PROFILE[name].blend
 	if fromGroup and math.abs(GROUP_BY_ID[toGroup].level - GROUP_BY_ID[fromGroup].level) >= 2 then
 		blendH = blendH * FAR_STEP_BLEND
 	end
-	blendH = math.min(blendH, MAX_BLEND_H)
-	apply(name, blendH, reason or ((fromGroup or "unknown") .. "->" .. toGroup), now)
+	return math.min(blendH, MAX_BLEND_H)
+end
+
+-- Next step of a running flash storm.
+local function flashStep(now, reason)
+	local step = table.remove(S.queue, 1)
+	if #S.queue == 0 then S.queue = nil end
+	local name = pickProfile(step[1], S.profile)
+	apply(name, step[2], reason or ("flash storm: " .. step[1]), now, rand(step[3][1], step[3][2]))
+end
+
+local function change(now, reason)
+	if S.queue then return flashStep(now, reason) end
+	local fromGroup = S.profile and PROFILE[S.profile].group
+	local r = regime()
+	if fromGroup and FLASH.from[fromGroup] and inWindow(hourOf(now), FLASH.window[1], FLASH.window[2])
+		and math.random() < FLASH.chance * r.flash then
+		S.queue = {}
+		for i, st in ipairs(FLASH.steps) do S.queue[i] = st end
+		return flashStep(now, reason)
+	end
+	local mood = moodAt(now)
+	local base = fromGroup and NEXT[fromGroup] or (rain() > WET_RAIN and START_WET or START_DRY)
+	local weights = moodWeights(moodWeights(base, mood), r)
+	if fromGroup then
+		-- the trend of the situation: building up or clearing
+		local lvl = GROUP_BY_ID[fromGroup].level
+		for g, w in pairs(weights) do
+			local d = GROUP_BY_ID[g].level - lvl
+			if d > 0 then weights[g] = w * r.up elseif d < 0 then weights[g] = w * r.down end
+		end
+	end
+	local toGroup = weighted(weights)
+	local name = pickProfile(toGroup, S.profile)
+	apply(name, farBlend(name, fromGroup, toGroup), reason or ((fromGroup or "unknown") .. "->" .. toGroup), now)
+end
+
+-- Once per night: maybe turn to mist. Missed rolls (load, time jump) are skipped, never late.
+local function fogRoll(now)
+	local due = S.fogRollAt
+	S.fogRollAt = nextFogRoll(now)
+	if now - due > 0.5 or S.locked or S.backoff then return end
+	local fromGroup = S.profile and PROFILE[S.profile].group
+	if fromGroup == "mist" or (not fromGroup and rain() > WET_RAIN) then return end
+	local wet = S.lastRainAt and now - S.lastRainAt <= WET_GROUND_H
+	local chance = math.min(1, (NIGHT_FOG.chance[fromGroup or "unknown"] or 0) * regime().fog * (wet and WET_GROUND_FOG or 1))
+	if math.random() >= chance then
+		log("%s  night fog roll: no fog (%s, %s%s, chance %.0f%%)", clock(now), fromGroup or "unknown",
+			S.regime or "-", wet and ", wet ground" or "", chance * 100)
+		return
+	end
+	S.queue = nil
+	local name = pickProfile("mist", S.profile)
+	apply(name, farBlend(name, fromGroup, "mist"),
+		string.format("night fog%s, chance %.0f%%", wet and " on wet ground" or "", chance * 100), now)
 end
 
 -- Let go of our profile and wait: the weather now belongs to a quest (or vanilla).
 local function backOff(now, why, waitRange)
-	S.profile = nil
+	S.profile, S.queue = nil, nil
+	S.fogRollAt = nextFogRoll(now)
 	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
 	S.backoff = why
 	log("%s  back off: %s, next change %s", clock(now), why, clock(S.nextChangeAt))
@@ -270,9 +408,22 @@ local function tick()
 		end
 		S.lastTick = now
 		if not S.nextChangeAt then S.nextChangeAt = now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2]) end
+		if not S.fogRollAt then S.fogRollAt = nextFogRoll(now) end
+		if rain() > RAIN_SEEN then S.lastRainAt = now end
+		if not S.regime then
+			setRegime(weighted(rain() > WET_RAIN and REGIME_START_WET or REGIME_START_DRY), now, "start")
+		elseif now >= S.regimeEndsAt then
+			setRegime(weighted(regime().next), now, "after " .. S.regime)
+		end
 
-		if now >= S.nextChangeAt and not S.locked then
+		if now >= S.fogRollAt then
+			fogRoll(now)
+		elseif now >= S.nextChangeAt and not S.locked then
 			change(now)
+		elseif S.rebuildDue and S.profile and now >= (S.blendEndsAt or 0) then
+			S.rebuildDue = false
+			local okR, errR = call(EnvironmentModule and EnvironmentModule.RebuildClouds)
+			log("%s  night: clouds rebuilt for %s%s", clock(now), S.profile, okR and "" or (" (ERROR " .. tostring(errR) .. ")"))
 		elseif S.profile and now >= (S.blendEndsAt or 0) and now - (S.lastApplyAt or 0) >= REAPPLY_H then
 			-- hold: reset vanilla's hold timer; same profile, so nothing visible happens
 			if blendTo(S.profile, 1) then S.lastApplyAt = now end
@@ -290,7 +441,9 @@ end
 -- Called on every game start and every save load (timers do not survive a load).
 function M:OnGameplayStarted()
 	local now = worldHours()
-	S.profile, S.lastTick, S.wasPaused, S.backoff = nil, nil, false, nil
+	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
+	S.regime, S.regimeEndsAt, S.lastRainAt = nil, nil, nil
+	S.fogRollAt = now and nextFogRoll(now) or nil
 	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
 	startTimer()
 	log("gameplay started (%s), director %s, first change %s",
@@ -318,9 +471,10 @@ function M.Status()
 	elseif S.backoff then state = "waiting (" .. S.backoff .. ")"
 	elseif S.locked then state = "locked"
 	else state = "running" end
-	log("status: %s | now %s | profile %s (%s) | next change %s | last apply %s | rain %.2f",
-		state, clock(now), S.profile or "unknown", S.profile and PROFILE[S.profile].group or "-",
-		clock(S.nextChangeAt), clock(S.lastApplyAt), rain())
+	log("status: %s | now %s | situation %s until %s | profile %s (%s) | next change %s | last apply %s | fog roll %s | flash steps left %d | rain %.2f, last rain %s",
+		state, clock(now), S.regime or "-", clock(S.regimeEndsAt), S.profile or "unknown",
+		S.profile and PROFILE[S.profile].group or "-", clock(S.nextChangeAt), clock(S.lastApplyAt),
+		clock(S.fogRollAt), S.queue and #S.queue or 0, rain(), clock(S.lastRainAt))
 end
 
 function M.SetLine(line)
@@ -344,6 +498,16 @@ function M.Next()
 	change(now, "mw_next")
 end
 
+function M.Regime(line)
+	local id = words(line)[1]
+	local now = worldHours()
+	if not id or not REGIME_BY_ID[id] or not now then
+		log("usage: mw_regime <high|warm|cold|rear>; now %s until %s", S.regime or "-", clock(S.regimeEndsAt))
+		return
+	end
+	setRegime(id, now, "mw_regime")
+end
+
 function M.Lock(line)
 	local v = words(line)[1]
 	if v == nil then S.locked = not S.locked else S.locked = not (v == "0" or v == "off") end
@@ -351,14 +515,15 @@ function M.Lock(line)
 end
 
 function M.Off()
-	S.enabled, S.profile, S.backoff = false, nil, nil
+	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	log("off: vanilla runs the weather again (it changes at its next hold timeout)")
 end
 
 function M.On()
 	S.enabled = true
 	local now = worldHours()
-	S.profile, S.lastTick, S.wasPaused = nil, now, false
+	S.profile, S.lastTick, S.wasPaused, S.queue = nil, now, false, nil
+	S.fogRollAt = now and nextFogRoll(now) or nil
 	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
 	if not S.timer then startTimer() end
 	log("on: first change %s", clock(S.nextChangeAt))
@@ -367,10 +532,11 @@ end
 System.AddCCommand("mw_status", "MoodyWeather.Status()", "MoodyWeather: show director state")
 System.AddCCommand("mw_set", "MoodyWeather.SetLine('%line')", "MoodyWeather: <profile> [blend_h] set weather now")
 System.AddCCommand("mw_next", "MoodyWeather.Next()", "MoodyWeather: change to the next weather now")
+System.AddCCommand("mw_regime", "MoodyWeather.Regime('%line')", "MoodyWeather: <high|warm|cold|rear> set the weather situation now")
 System.AddCCommand("mw_lock", "MoodyWeather.Lock('%line')", "MoodyWeather: [0|1] hold the current weather")
 System.AddCCommand("mw_off", "MoodyWeather.Off()", "MoodyWeather: hand weather back to vanilla")
 System.AddCCommand("mw_on", "MoodyWeather.On()", "MoodyWeather: take weather over again")
 
 local okL, errL = pcall(UIAction.RegisterEventSystemListener, M, "System", "OnGameplayStarted", "OnGameplayStarted")
 if not okL then log("ERROR: cannot listen for OnGameplayStarted: %s", tostring(errL)) end
-log("loaded: mw_status, mw_set, mw_next, mw_lock, mw_off, mw_on")
+log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on")

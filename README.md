@@ -16,7 +16,7 @@ python -I tools/build_mod.py director
 ```
 Installs `Mods\moodyweather` and adds it to `mod_order.txt` (game must be closed).
 
-Console: `mw_status`, `mw_set <profile> [blend_h]`, `mw_next`, `mw_lock [0|1]`, `mw_off`, `mw_on`. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
+Console: `mw_status`, `mw_set <profile> [blend_h]`, `mw_next`, `mw_regime <high|warm|cold|rear>`, `mw_lock [0|1]`, `mw_off`, `mw_on`. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
 
 ## Dev probe
 ```powershell

@@ -2,10 +2,11 @@
 
 Usage: python -I tools/weather_sim.py [--days 2000] [--seed 1] [path/to/moodyweather.lua]
 
-Reads GROUPS, NEXT and MOODS straight from the Lua source and replays the director's choice
-logic (time-of-day weights, holds, holdUntil, far-step blends). Quest back-offs and loads are
-not simulated. Prints the share of game time per group, overall and per mood window, plus the
-targets from docs/PLAN.md (storms per day and when they start, mist in the morning).
+Reads GROUPS, NEXT, MOODS, NIGHT_FOG, FLASH, REGIMES and the numbers it needs straight from the
+Lua source and replays the director tick by tick (weather situations, time-of-day weights, trend,
+holds, holdUntil, far-step blends, the night fog roll on wet ground, flash storms). Quest back-offs and loads are not simulated. Prints the share of
+game time per group, overall and per mood window, plus the targets from docs/PLAN.md (storms per
+day and when they start, mist in the morning, longest unchanged weather).
 """
 import argparse
 import os
@@ -17,6 +18,7 @@ DEFAULT = os.path.join(REPO, 'src', 'director', 'moodyweather.lua')
 
 MAX_BLEND_H = 2.0
 FAR_STEP_BLEND = 1.5
+STEP = 0.05     # game hours per simulated tick (3 game minutes)
 
 
 # --- minimal parser for Lua table constructors (strings, numbers, names, nested tables) ---
@@ -70,7 +72,14 @@ def lua_table(src, name):
     return parse_table(toks, 0)[0]
 
 
-# --- the director's logic, replayed ---
+def lua_number(src, name):
+    m = re.search(r'local ' + name + r' = (-?\d+(?:\.\d+)?)', src)
+    if not m:
+        raise SystemExit('number %s not found' % name)
+    return float(m.group(1))
+
+
+# --- the director's logic, replayed tick by tick ---
 
 def weighted(rng, weights):
     total = sum(weights.values())
@@ -86,11 +95,13 @@ def hour_of(t):
     return t % 24
 
 
+def in_window(h, a, b):
+    return a <= h < b if a <= b else (h >= a or h < b)
+
+
 def mood_at(moods, t):
-    h = hour_of(t)
     for m in moods:
-        a, b = m['from'], m['to']
-        if (a <= b and a <= h < b) or (a > b and (h >= a or h < b)):
+        if in_window(hour_of(t), m['from'], m['to']):
             return m
     return {'name': '-', 'hold': 1, 'mult': {}}
 
@@ -101,51 +112,118 @@ def mood_weights(base, mood):
     return out or dict(base)
 
 
-def hold_for(rng, group, moods, start):
-    if 'holdUntil' in group:
-        until = rng.uniform(*group['holdUntil'])
-        wait = until - hour_of(start)
-        if wait < 0:
-            wait += 24
-        if wait <= 12:
-            return max(wait, group['hold'][0])
-    return rng.uniform(*group['hold']) * mood_at(moods, start)['hold']
+class Director:
+    def __init__(self, tables, rng):
+        self.t = tables
+        self.rng = rng
+        self.by_id = {g['id']: g for g in tables['GROUPS']}
+        self.group_of = {p[0]: g['id'] for g in tables['GROUPS'] for p in g['profiles']}
+        self.blend_of = {p[0]: p[2] for g in tables['GROUPS'] for p in g['profiles']}
+        self.group, self.profile, self.queue = 'fair', None, None
+        self.next_change = 0.0
+        self.fog_roll = self.next_fog_roll(0.0)
+        self.regimes = {r['id']: r for r in tables['REGIMES']}
+        self.regime = 'high'
+        self.regime_ends = rng.uniform(*self.regimes['high']['len'])
+        self.last_rain = None
+        self.events = []     # (time, kind): storm starts, flash storms, night fog
+
+    def hold_for(self, g, start):
+        if 'holdUntil' in g:
+            wait = self.rng.uniform(*g['holdUntil']) - hour_of(start)
+            if wait < 0:
+                wait += 24
+            if wait <= 12:
+                return max(wait, g['hold'][0])
+        hold = self.rng.uniform(*g['hold']) * mood_at(self.t['MOODS'], start)['hold'] * self.regimes[self.regime]['hold']
+        return min(hold, self.t['MAX_HOLD_H'])
+
+    def next_fog_roll(self, now):
+        t = (now // 24) * 24 + self.rng.uniform(*self.t['NIGHT_FOG']['at'])
+        return t + 24 if t <= now else t
+
+    def pick(self, gid):
+        g = self.by_id[gid]
+        choices = {p[0]: p[1] for p in g['profiles'] if p[0] != self.profile or len(g['profiles']) == 1}
+        return weighted(self.rng, choices)
+
+    def far_blend(self, name, frm, to):
+        b = self.blend_of[name]
+        if frm and abs(self.by_id[to]['level'] - self.by_id[frm]['level']) >= 2:
+            b *= FAR_STEP_BLEND
+        return min(b, MAX_BLEND_H)
+
+    def apply(self, now, name, blend, hold=None):
+        gid = self.group_of[name]
+        if hold is None:
+            hold = self.hold_for(self.by_id[gid], now + blend)
+        if gid == 'storm' and self.group != 'storm':
+            self.events.append((now, 'storm'))
+        self.group, self.profile = gid, name
+        self.next_change = now + blend + hold
+
+    def flash_step(self, now):
+        gid, blend, hold = self.queue.pop(0)
+        if not self.queue:
+            self.queue = None
+        self.apply(now, self.pick(gid), blend, self.rng.uniform(*hold))
+
+    def change(self, now):
+        if self.queue:
+            return self.flash_step(now)
+        fl = self.t['FLASH']
+        r = self.regimes[self.regime]
+        if self.group in fl['from'] and in_window(hour_of(now), *fl['window']) and self.rng.random() < fl['chance'] * r['flash']:
+            self.events.append((now, 'flash'))
+            self.queue = [list(s) for s in fl['steps']]
+            return self.flash_step(now)
+        w = mood_weights(mood_weights(self.t['NEXT'][self.group], mood_at(self.t['MOODS'], now)), r)
+        lvl = self.by_id[self.group]['level']
+        for g in w:
+            d = self.by_id[g]['level'] - lvl
+            w[g] *= r['up'] if d > 0 else r['down'] if d < 0 else 1
+        to = weighted(self.rng, w)
+        name = self.pick(to)
+        self.apply(now, name, self.far_blend(name, self.group, to))
+
+    def fog(self, now):
+        self.fog_roll = self.next_fog_roll(now)
+        if self.group == 'mist':
+            return
+        wet = self.last_rain is not None and now - self.last_rain <= self.t['WET_GROUND_H']
+        chance = self.t['NIGHT_FOG']['chance'].get(self.group, 0) * self.regimes[self.regime]['fog']
+        if wet:
+            chance *= self.t['WET_GROUND_FOG']
+        if self.rng.random() < chance:
+            self.queue = None
+            self.events.append((now, 'fog'))
+            name = self.pick('mist')
+            self.apply(now, name, self.far_blend(name, self.group, 'mist'))
+
+    def tick(self, now):
+        if self.group in ('showers', 'storm'):
+            self.last_rain = now
+        if now >= self.regime_ends:
+            self.regime = weighted(self.rng, self.regimes[self.regime]['next'])
+            r = self.regimes[self.regime]
+            self.regime_ends = now + self.rng.uniform(*r['len'])
+            self.events.append((now, 'regime:' + self.regime))
+            if 'kick' in r:
+                self.next_change = min(self.next_change, now + self.rng.uniform(*r['kick']))
+        if now >= self.fog_roll:
+            self.fog(now)
+        elif now >= self.next_change:
+            self.change(now)
 
 
-def simulate(groups, nxt, moods, days, seed):
-    rng = random.Random(seed)
-    by_id = {g['id']: g for g in groups}
-    t, end = 0.0, days * 24.0
-    group, profile = 'fair', None
-    spans = []          # (start, end, group)
-    storm_starts = []
-    while t < end:
-        mood = mood_at(moods, t)
-        to = weighted(rng, mood_weights(nxt[group], mood))
-        g = by_id[to]
-        choices = {p[0]: p[1] for p in g['profiles'] if p[0] != profile or len(g['profiles']) == 1}
-        name = weighted(rng, choices)
-        blend = next(p[2] for p in g['profiles'] if p[0] == name)
-        if abs(g['level'] - by_id[group]['level']) >= 2:
-            blend *= FAR_STEP_BLEND
-        blend = min(blend, MAX_BLEND_H)
-        hold = hold_for(rng, g, moods, t + blend)
-        if to == 'storm' and group != 'storm':
-            storm_starts.append(t)
-        spans.append((t, t + blend + hold, to))
-        t, group, profile = t + blend + hold, to, name
-    return spans, storm_starts
-
-
-def group_at(spans, t):
-    lo, hi = 0, len(spans) - 1
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if spans[mid][1] <= t:
-            lo = mid + 1
-        else:
-            hi = mid
-    return spans[lo][2]
+def simulate(tables, days, seed):
+    d = Director(tables, random.Random(seed))
+    timeline, regimes = [], []
+    for i in range(int(days * 24 / STEP)):
+        d.tick(i * STEP)
+        timeline.append(d.group)
+        regimes.append(d.regime)
+    return timeline, regimes, d.events
 
 
 def main():
@@ -155,20 +233,18 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
     src = open(a.lua, encoding='utf-8').read()
-    groups, nxt, moods = lua_table(src, 'GROUPS'), lua_table(src, 'NEXT'), lua_table(src, 'MOODS')
-    spans, storms = simulate(groups, nxt, moods, a.days, a.seed)
-    order = [g['id'] for g in groups]
+    tables = {k: lua_table(src, k) for k in ('GROUPS', 'NEXT', 'MOODS', 'NIGHT_FOG', 'FLASH', 'REGIMES')}
+    for k in ('MAX_HOLD_H', 'WET_GROUND_H', 'WET_GROUND_FOG'):
+        tables[k] = lua_number(src, k)
+    moods = tables['MOODS']
+    order = [g['id'] for g in tables['GROUPS']]
+    timeline, regimes, events = simulate(tables, a.days, a.seed)
 
-    # sample every 6 game minutes
-    step = 0.1
-    samples = int(a.days * 24 / step)
     total = {g: 0 for g in order}
     by_mood = {m['name']: {g: 0 for g in order} for m in moods}
-    for i in range(samples):
-        t = i * step
-        g = group_at(spans, t)
+    for i, g in enumerate(timeline):
         total[g] += 1
-        by_mood[mood_at(moods, t)['name']][g] += 1
+        by_mood[mood_at(moods, i * STEP)['name']][g] += 1
 
     def row(counts):
         n = sum(counts.values()) or 1
@@ -178,16 +254,49 @@ def main():
     print('  all          ' + row(total))
     for m in moods:
         print('  %-12s %s' % (m['name'], row(by_mood[m['name']])))
-    changes = len(spans) / a.days
+    rids = [r['id'] for r in tables['REGIMES']]
+    by_regime = {r: {g: 0 for g in order} for r in rids}
+    for g, r in zip(timeline, regimes):
+        by_regime[r][g] += 1
+    print('by weather situation:')
+    for r in rids:
+        n = sum(by_regime[r].values())
+        print('  %-5s %3.0f%%   %s' % (r, 100.0 * n / len(timeline), row(by_regime[r])))
+    trend = {'up': 0, 'down': 0, 'flip': 0}
+    lv = {g['id']: g['level'] for g in tables['GROUPS']}
+    last_dir = 0
+    for i in range(1, len(timeline)):
+        if timeline[i] != timeline[i - 1] and timeline[i] != 'mist' and timeline[i - 1] != 'mist':
+            d = 1 if lv[timeline[i]] > lv[timeline[i - 1]] else -1 if lv[timeline[i]] < lv[timeline[i - 1]] else 0
+            if d:
+                trend['up' if d > 0 else 'down'] += 1
+                if last_dir and d != last_dir:
+                    trend['flip'] += 1
+                last_dir = d
+    print('direction changes ("pendulum"): %.0f%% of level steps reverse the previous one'
+          % (100.0 * trend['flip'] / max(trend['up'] + trend['down'], 1)))
+
+    per_day = int(round(24 / STEP))
+    changes = sum(1 for i in range(1, len(timeline)) if timeline[i] != timeline[i - 1])
+    storms = [t for t, k in events if k == 'storm']
+    flashes = sum(1 for _, k in events if k == 'flash')
     starts = {m['name']: 0 for m in moods}
     for s0 in storms:
         starts[mood_at(moods, s0)['name']] += 1
-    mist_mornings = sum(1 for d in range(a.days) if group_at(spans, d * 24 + 6.5) == 'mist')
-    print('changes per game day: %.1f' % changes)
-    print('storms: one every %.1f game days; storm starts by window: %s'
-          % (a.days / max(len(storms), 1),
+    mist_mornings = sum(1 for d in range(a.days) if timeline[d * per_day + int(6.5 / STEP)] == 'mist')
+    late_mist = sum(1 for i in range(1, len(timeline))
+                    if timeline[i] == 'mist' and timeline[i - 1] != 'mist' and not hour_of(i * STEP) < 6)
+    longest = cur = 0
+    for i in range(1, len(timeline)):
+        cur = cur + 1 if timeline[i] == timeline[i - 1] else 0
+        longest = max(longest, cur)
+
+    print('group changes per game day: %.1f' % (changes / a.days))
+    print('storms: one every %.1f game days, %.0f%% of them flash storms; storm starts by window: %s'
+          % (a.days / max(len(storms), 1), 100.0 * flashes / max(len(storms), 1),
              ', '.join('%s %.0f%%' % (k, 100.0 * v / max(len(storms), 1)) for k, v in starts.items())))
-    print('mornings with mist at 06:30: %.0f%%' % (100.0 * mist_mornings / a.days))
+    print('mornings with mist at 06:30: %.0f%%; mist starting after 06:00: %d' % (100.0 * mist_mornings / a.days, late_mist))
+    print('longest unchanged group: %.1f h' % ((longest + 1) * STEP))
 
 
 if __name__ == '__main__':

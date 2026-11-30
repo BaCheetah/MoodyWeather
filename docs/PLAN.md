@@ -73,7 +73,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
 - Per-level tables: all three levels share the same profiles (findings §4).
 
-## Phase 2 — Character: time-of-day moods (0.2.0 built, in-game test pending)
+## Phase 2 — Character: time-of-day moods (0.3.0 built, in-game test pending)
 
 0.2.0 simulation (`tools/weather_sim.py`, 2000 days): clear 13 %, fair 24 %, mist 8 %, cloudy 21 %, overcast 14 %, showers 11 %, brewing 4 %, storm 6 % of game time; 4.6 changes per day; a storm every ~3 game days, ~72 % of them start between 12:00 and 22:00; mist on ~30 % of mornings at 06:30. Storm hold raised to 2–4 h (a storm felt over too quickly in the visual check, partly because the director was off then).
 
@@ -112,6 +112,32 @@ The weights for a change are taken at the hour the change happens; holds use the
 - ✅ `weather_sim` hits the targets: mist on ~30 % of mornings, ~72 % of storms start 12:00–22:00.
 - In game, first run (day 51 23:02 → day 53 09:21, time skips): loads clean; mist came on both nights (01:02 `foggy_drizzly`, 02:04 `foggy_drizzly_B`), burn-off started 08:37 / 09:21 (1.5 h blend). Visually `foggy_drizzly_B` was still dense just before 09:00, thinning before 11:00, gone before 12:00 (the fog trails the blend by ~1 h). Afternoon `fair → cloudy`, evening clearing; no storm yet (one in ~3 days).
 - In game: a morning from 04:00 with time skips shows mist and burn-off; one afternoon with a storm; the log names the time window for each decision.
+
+### 2.6 Play notes round 1 → 0.3.0 (built, in-game test pending)
+Play notes (day 52): mist appeared at 08:21 in full daylight; nothing changed from 21:25 to 08:17; too few clouds overall, clouds take long to drift in; wish for chance "flash storms" and more variety. Cause of the first two: the night hold factor 1.5 (clear up to 13.5 h) jumped over the before-dawn window, and mist could still be chosen at 08:21 by the morning multiplier.
+- **Night fog roll** (`NIGHT_FOG`): mist is no longer in the chain. Once per night at a random time 02:00–04:30 the director rolls for mist, also in the middle of a hold: clear 50 %, fair 35 %, cloudy 15 %, unknown (dry, after a load) 20 %, never in rain, back-off or lock. Missed rolls are skipped, never made up later.
+- **Shorter nights**: night hold factor 1.2, every hold capped at `MAX_HOLD_H` = 6 h, clear hold 3–6 h.
+- **More clouds**: clear+fair 37 % → 31 %, cloudy+overcast 35 % → 44 %.
+- **Clouds rebuilt at night** (`REBUILD_NIGHT` 23–04): when a blend ends in that window, `RebuildClouds` makes the cloud field match at once (in daylight they keep drifting in). To check in game: is the rebuild visible at night?
+- **Flash storm** (`FLASH`): 12 % of changes from fair/cloudy between 13:00 and 18:00 run brewing 0.5 h → storm 1–1.5 h → fair.
+- Simulation (2000 days): clear 7 %, fair 24 %, mist 7 %, cloudy 27 %, overcast 17 %, showers 9 %, brewing 4 %, storm 5 %; 4.5 changes per day; a storm every ~2.8 game days, 22 % of them flash storms, 78 % start 12:00–22:00; mist on 28 % of mornings, never starting after 06:00.
+- New profiles (fog + drizzle): only via a level-data override of `mission_mission0.xml` (whole file per level) → Phase 3, if the existing profiles are not enough.
+
+### 2.7 Weather situations (Wetterlagen), 0.3.0 (built, in-game test pending)
+The chain alone has no memory: the next step only depends on the current group and the hour, so the weather can swing up, down, up. Real weather in central Europe follows pressure systems that give it a direction for hours to days. `REGIMES` adds that as a hidden state above the chain:
+
+| situation | length | character | trend | next |
+|---|---|---|---|---|
+| `high` | 18–48 h | fair/clear, fog nights, afternoon heat storms (flash × 1.5) | slight clearing | warm 4 : high 1 |
+| `warm` (front) | 10–20 h | clouds thicken slowly into overcast and steady showers | up × 2.5, down × 0.3 | cold 4 : high 1 |
+| `cold` (front) | 4–10 h | fast and stormy; on entry the next change comes within 0.3–1.5 h | up × 2.5 | rear |
+| `rear` (side) | 12–30 h | showers, then clearing, clouds and clear air | down × 2 | high 3 : warm 1 |
+
+- Each situation multiplies the target weights (after the time-of-day mood), applies the trend (`up` / `down` by level difference), scales holds, the night fog chance and the flash storm chance.
+- Wet ground: night fog chance × 1.5 if it rained in the last 12 game hours.
+- After a load the situation is picked by rain (dry: high/warm/rear, wet: warm/cold/rear). Console `mw_regime <id>` sets it for testing; every switch is logged.
+- Night fog base chances lowered (clear 40 %, fair 25 %, cloudy 10 %) because the high situation and wet ground raise them.
+- Simulation (2000 days): high 47 %, warm 21 %, cold 8 %, rear 24 % of the time. Overall clear 10 %, fair 26 %, mist 7 %, cloudy 26 %, overcast 15 %, showers 9 %, brewing 2.5 %, storm 4 %. In the warm front overcast+showers are 47 %, in the cold front storm+brewing 34 %. A storm every ~3.1 game days (20 % flash storms, 68 % start 12:00–22:00), mist on 28 % of mornings, 4.4 changes per day. Level steps that reverse the previous direction: 54 % (61 % without the trend).
 
 ### Decided against / later
 - Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.

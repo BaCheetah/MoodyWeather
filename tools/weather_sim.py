@@ -183,7 +183,8 @@ class Director:
         for g in w:
             d = self.by_id[g]['level'] - lvl
             w[g] *= r['up'] if d > 0 else r['down'] if d < 0 else 1
-        to = weighted(self.rng, w)
+        allowed = {g: v for g, v in w.items() if self.by_id[g].get('regime') in (None, self.regime)}
+        to = weighted(self.rng, allowed or w)
         name = self.pick(to)
         self.apply(now, to, name, self.far_blend(name, self.group, to))
 
@@ -298,6 +299,8 @@ def main():
           % (a.days / max(len(storms), 1), 100.0 * flashes / max(len(storms), 1),
              ', '.join('%s %.0f%%' % (k, 100.0 * v / max(len(storms), 1)) for k, v in starts.items())))
     print('storms that pass through `passing`: %.0f%%' % (100.0 * passing / max(len(storms), 1)))
+    fog_days = sum(1 for d in range(a.days) if sum(1 for g in timeline[d * per_day + int(8 / STEP):d * per_day + int(18 / STEP)] if g in ('fogday', 'mist')) >= int(8 / STEP))
+    print('grey fog days (>= 8 h of fogday/mist between 08:00 and 18:00): one every %.1f game days' % (a.days / max(fog_days, 1)))
     print('mornings with mist at 06:30: %.0f%%; mist starting after 06:00: %d' % (100.0 * mist_mornings / a.days, late_mist))
     print('longest unchanged group: %.1f h' % ((longest + 1) * STEP))
 

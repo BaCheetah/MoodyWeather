@@ -29,6 +29,7 @@ local M = MoodyWeather
 -- `hold`: how long the group stays, game hours (min, max).
 -- `holdUntil`: instead of a duration, the group ends at a clock time (random between the two hours);
 --   used for night fog that burns off by mid-morning.
+-- `regime`: the group is only chosen inside this weather situation (REGIMES).
 local GROUPS = {
 	{ id = "clear",    level = 1, hold = { 3, 6 },     profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
 	{ id = "fair",     level = 2, hold = { 3, 7 },     profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
@@ -41,6 +42,10 @@ local GROUPS = {
 	-- a storm passing: the same dark, windy sky as `brewing`, but it only leads away from the storm.
 	-- The rain trails the sky (findings §9), so it fades out under the dark sky on its own.
 	{ id = "passing",  level = 5, hold = { 0.5, 1 },   profiles = { { "foggy_storm_no_rain", 1, 1 } } },
+	-- a grey fog day (inversion): q_M48_foggy_no_rain has full day curves, fog 7, clouds 0.7, a dim sun
+	-- (1500 at noon vs ~20000 overcast) and no rain; foggy_drizzly is the brighter, hazier variant.
+	{ id = "fogday",   level = 3, hold = { 3, 6 },     regime = "inversion",
+	  profiles = { { "q_M48_foggy_no_rain", 0.7, 2 }, { "foggy_drizzly", 0.3, 2 } } },
 }
 
 -- Transition weights between groups (Markov chain), before the time-of-day moods below.
@@ -49,15 +54,16 @@ local GROUPS = {
 -- Check the long-run result with: python -I tools/weather_sim.py
 -- `mist` is not in here: it only comes from the night fog roll (NIGHT_FOG below).
 local NEXT = {
-	clear    = { clear = 2, fair = 5, cloudy = 2 },
-	fair     = { clear = 3, fair = 2, cloudy = 5, overcast = 1 },
-	mist     = { clear = 2, fair = 5, cloudy = 3 },
-	cloudy   = { fair = 3, cloudy = 1.5, overcast = 3, showers = 1.2, brewing = 0.4 },
-	overcast = { cloudy = 3, overcast = 1, showers = 1.5, brewing = 2 },
+	clear    = { clear = 2, fair = 5, cloudy = 2, fogday = 1 },
+	fair     = { clear = 3, fair = 2, cloudy = 5, overcast = 1, fogday = 1 },
+	mist     = { clear = 2, fair = 5, cloudy = 3, fogday = 6 },
+	cloudy   = { fair = 3, cloudy = 1.5, overcast = 3, showers = 1.2, brewing = 0.4, fogday = 2 },
+	overcast = { cloudy = 3, overcast = 1, showers = 1.5, brewing = 2, fogday = 2 },
 	showers  = { fair = 1.5, cloudy = 2.5, overcast = 1, showers = 0.7, brewing = 0.7, storm = 0.7 },
 	brewing  = { storm = 6, showers = 2, overcast = 1 },
 	storm    = { passing = 12, cloudy = 1, overcast = 1, showers = 2 },
 	passing  = { fair = 0.5, cloudy = 3, overcast = 1.5, showers = 2 },
+	fogday   = { fogday = 2, overcast = 2, cloudy = 1.5, fair = 0.5 },
 }
 
 -- Time-of-day moods: multipliers on the transition weights (by target group) and on the hold.
@@ -97,8 +103,10 @@ local FLASH = {
 -- Typical cycle: high (fair, fog nights, afternoon heat storms) -> warm front (clouds thicken
 -- slowly into steady rain) -> cold front (fast, short, stormy) -> rear side (showers, then
 -- clearing, clear air) -> high again; sometimes the next front follows right away.
+-- A calm high can also turn into an inversion: cold, still air under a lid of fog or low grey cloud,
+-- grey fog days where the morning fog does not burn off; a front ends it.
 local REGIMES = {
-	{ id = "high", len = { 18, 48 }, next = { warm = 4, high = 1 },
+	{ id = "high", len = { 18, 48 }, next = { warm = 4, high = 1, inversion = 1.5 },
 	  mult = { clear = 1.2, fair = 1.1, overcast = 0.8, showers = 0.4, brewing = 0.7, storm = 0.5 },
 	  up = 0.8, down = 1.3, hold = 1.1, fog = 1.2, flash = 1.5 },
 	{ id = "warm", len = { 10, 20 }, next = { cold = 4, high = 1 },
@@ -110,9 +118,12 @@ local REGIMES = {
 	{ id = "rear", len = { 12, 30 }, next = { high = 3, warm = 1 },
 	  mult = { clear = 1, fair = 1.2, cloudy = 1.4, overcast = 0.8, brewing = 0.3, storm = 0.2 },
 	  up = 0.5, down = 2, hold = 0.9, fog = 0.8, flash = 0.5 },
+	{ id = "inversion", len = { 24, 48 }, next = { warm = 3, high = 1 },
+	  mult = { clear = 0.2, fair = 0.3, cloudy = 0.8, fogday = 6, showers = 0.1, brewing = 0, storm = 0 },
+	  up = 1, down = 1, hold = 1.3, fog = 2.5, flash = 0, kick = { 1, 3 } },
 }
 -- Situation after a load (unknown), by whether it rains right now.
-local REGIME_START_DRY = { high = 3, warm = 1.5, rear = 1.5 }
+local REGIME_START_DRY = { high = 3, warm = 1.5, rear = 1.5, inversion = 0.5 }
 local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
 
 -- Wet ground: night fog is more likely when it rained within this many game hours.
@@ -282,7 +293,9 @@ local function regime() return REGIME_BY_ID[S.regime] or REGIME_BY_ID.high end
 local function setRegime(id, now, why)
 	local r = REGIME_BY_ID[id]
 	S.regime, S.regimeEndsAt = id, now + rand(r.len[1], r.len[2])
-	if r.kick and S.nextChangeAt and not S.locked and not S.backoff then
+	-- no kick when the weather already belongs to the new situation (fog day at an inversion's start)
+	local already = S.profile and S.group and GROUP_BY_ID[S.group].regime == id
+	if r.kick and S.nextChangeAt and not S.locked and not S.backoff and not already then
 		S.nextChangeAt = math.min(S.nextChangeAt, now + rand(r.kick[1], r.kick[2]))
 	end
 	log("%s  weather situation: %s (%s, until %s)", clock(now), id, why, clock(S.regimeEndsAt))
@@ -372,7 +385,13 @@ local function change(now, reason)
 			if d > 0 then weights[g] = w * r.up elseif d < 0 then weights[g] = w * r.down end
 		end
 	end
-	local toGroup = weighted(weights)
+	-- groups that belong to another weather situation (fog days) are left out
+	local allowed, any = {}, false
+	for g, w in pairs(weights) do
+		local only = GROUP_BY_ID[g].regime
+		if only == nil or only == S.regime then allowed[g], any = w, true end
+	end
+	local toGroup = weighted(any and allowed or weights)
 	local name = pickProfile(toGroup, S.profile)
 	apply(name, farBlend(name, fromGroup, toGroup), reason or ((fromGroup or "unknown") .. "->" .. toGroup), now, nil, toGroup)
 end
@@ -527,7 +546,7 @@ function M.Regime(line)
 	local id = words(line)[1]
 	local now = worldHours()
 	if not id or not REGIME_BY_ID[id] or not now then
-		log("usage: mw_regime <high|warm|cold|rear>; now %s until %s", S.regime or "-", clock(S.regimeEndsAt))
+		log("usage: mw_regime <high|warm|cold|rear|inversion>; now %s until %s", S.regime or "-", clock(S.regimeEndsAt))
 		return
 	end
 	setRegime(id, now, "mw_regime")
@@ -557,7 +576,7 @@ end
 System.AddCCommand("mw_status", "MoodyWeather.Status()", "MoodyWeather: show director state")
 System.AddCCommand("mw_set", "MoodyWeather.SetLine('%line')", "MoodyWeather: <profile> [blend_h] set weather now")
 System.AddCCommand("mw_next", "MoodyWeather.Next()", "MoodyWeather: change to the next weather now")
-System.AddCCommand("mw_regime", "MoodyWeather.Regime('%line')", "MoodyWeather: <high|warm|cold|rear> set the weather situation now")
+System.AddCCommand("mw_regime", "MoodyWeather.Regime('%line')", "MoodyWeather: <high|warm|cold|rear|inversion> set the weather situation now")
 System.AddCCommand("mw_lock", "MoodyWeather.Lock('%line')", "MoodyWeather: [0|1] hold the current weather")
 System.AddCCommand("mw_off", "MoodyWeather.Off()", "MoodyWeather: hand weather back to vanilla")
 System.AddCCommand("mw_on", "MoodyWeather.On()", "MoodyWeather: take weather over again")

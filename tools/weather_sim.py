@@ -117,8 +117,10 @@ class Director:
         self.t = tables
         self.rng = rng
         self.by_id = {g['id']: g for g in tables['GROUPS']}
-        self.group_of = {p[0]: g['id'] for g in tables['GROUPS'] for p in g['profiles']}
-        self.blend_of = {p[0]: p[2] for g in tables['GROUPS'] for p in g['profiles']}
+        self.blend_of = {}
+        for g in tables['GROUPS']:      # first group wins, like PROFILE in the Lua file
+            for p in g['profiles']:
+                self.blend_of.setdefault(p[0], p[2])
         self.group, self.profile, self.queue = 'fair', None, None
         self.next_change = 0.0
         self.fog_roll = self.next_fog_roll(0.0)
@@ -153,8 +155,7 @@ class Director:
             b *= FAR_STEP_BLEND
         return min(b, MAX_BLEND_H)
 
-    def apply(self, now, name, blend, hold=None):
-        gid = self.group_of[name]
+    def apply(self, now, gid, name, blend, hold=None):
         if hold is None:
             hold = self.hold_for(self.by_id[gid], now + blend)
         if gid == 'storm' and self.group != 'storm':
@@ -166,7 +167,7 @@ class Director:
         gid, blend, hold = self.queue.pop(0)
         if not self.queue:
             self.queue = None
-        self.apply(now, self.pick(gid), blend, self.rng.uniform(*hold))
+        self.apply(now, gid, self.pick(gid), blend, self.rng.uniform(*hold))
 
     def change(self, now):
         if self.queue:
@@ -184,7 +185,7 @@ class Director:
             w[g] *= r['up'] if d > 0 else r['down'] if d < 0 else 1
         to = weighted(self.rng, w)
         name = self.pick(to)
-        self.apply(now, name, self.far_blend(name, self.group, to))
+        self.apply(now, to, name, self.far_blend(name, self.group, to))
 
     def fog(self, now):
         self.fog_roll = self.next_fog_roll(now)
@@ -198,7 +199,7 @@ class Director:
             self.queue = None
             self.events.append((now, 'fog'))
             name = self.pick('mist')
-            self.apply(now, name, self.far_blend(name, self.group, 'mist'))
+            self.apply(now, 'mist', name, self.far_blend(name, self.group, 'mist'))
 
     def tick(self, now):
         if self.group in ('showers', 'storm'):
@@ -279,6 +280,7 @@ def main():
     per_day = int(round(24 / STEP))
     changes = sum(1 for i in range(1, len(timeline)) if timeline[i] != timeline[i - 1])
     storms = [t for t, k in events if k == 'storm']
+    passing = sum(1 for i in range(1, len(timeline)) if timeline[i] == 'passing' and timeline[i - 1] == 'storm')
     flashes = sum(1 for _, k in events if k == 'flash')
     starts = {m['name']: 0 for m in moods}
     for s0 in storms:
@@ -295,6 +297,7 @@ def main():
     print('storms: one every %.1f game days, %.0f%% of them flash storms; storm starts by window: %s'
           % (a.days / max(len(storms), 1), 100.0 * flashes / max(len(storms), 1),
              ', '.join('%s %.0f%%' % (k, 100.0 * v / max(len(storms), 1)) for k, v in starts.items())))
+    print('storms that pass through `passing`: %.0f%%' % (100.0 * passing / max(len(storms), 1)))
     print('mornings with mist at 06:30: %.0f%%; mist starting after 06:00: %d' % (100.0 * mist_mornings / a.days, late_mist))
     print('longest unchanged group: %.1f h' % ((longest + 1) * STEP))
 

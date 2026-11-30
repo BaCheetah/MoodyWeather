@@ -73,7 +73,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
 - Per-level tables: all three levels share the same profiles (findings §4).
 
-## Phase 2 — Character: time-of-day moods (0.3.0 built, in-game test pending)
+## Phase 2 — Character: time-of-day moods (0.4.0 built, in-game test pending)
 
 0.2.0 simulation (`tools/weather_sim.py`, 2000 days): clear 13 %, fair 24 %, mist 8 %, cloudy 21 %, overcast 14 %, showers 11 %, brewing 4 %, storm 6 % of game time; 4.6 changes per day; a storm every ~3 game days, ~72 % of them start between 12:00 and 22:00; mist on ~30 % of mornings at 06:30. Storm hold raised to 2–4 h (a storm felt over too quickly in the visual check, partly because the director was off then).
 
@@ -118,7 +118,7 @@ Play notes (day 52): mist appeared at 08:21 in full daylight; nothing changed fr
 - **Night fog roll** (`NIGHT_FOG`): mist is no longer in the chain. Once per night at a random time 02:00–04:30 the director rolls for mist, also in the middle of a hold: clear 50 %, fair 35 %, cloudy 15 %, unknown (dry, after a load) 20 %, never in rain, back-off or lock. Missed rolls are skipped, never made up later.
 - **Shorter nights**: night hold factor 1.2, every hold capped at `MAX_HOLD_H` = 6 h, clear hold 3–6 h.
 - **More clouds**: clear+fair 37 % → 31 %, cloudy+overcast 35 % → 44 %.
-- **Clouds rebuilt at night** (`REBUILD_NIGHT` 23–04): when a blend ends in that window, `RebuildClouds` makes the cloud field match at once (in daylight they keep drifting in). To check in game: is the rebuild visible at night?
+- **Clouds rebuilt at night** (`REBUILD_NIGHT` 23–04): when a blend ends in that window, `RebuildClouds` makes the cloud field match at once (in daylight they keep drifting in). To check in game: is the rebuild visible at night? → **Visible** (findings §10), switched off.
 - **Flash storm** (`FLASH`): 12 % of changes from fair/cloudy between 13:00 and 18:00 run brewing 0.5 h → storm 1–1.5 h → fair.
 - Simulation (2000 days): clear 7 %, fair 24 %, mist 7 %, cloudy 27 %, overcast 17 %, showers 9 %, brewing 4 %, storm 5 %; 4.5 changes per day; a storm every ~2.8 game days, 22 % of them flash storms, 78 % start 12:00–22:00; mist on 28 % of mornings, never starting after 06:00.
 - New profiles (fog + drizzle): only via a level-data override of `mission_mission0.xml` (whole file per level) → Phase 3, if the existing profiles are not enough.
@@ -145,6 +145,14 @@ The director already decides on its own every 5 real s; the hourly re-apply only
 - Test 2: `mwp_partial cloudless_sunny foggy_storm foggy_drizzly_B 0.5 1 1`: half storm into dense fog.
 - Result: the engine blends on from the mixed state (smooth turn, and rain started after turning back, which is only possible from the half storm). Rain lags the sky by ~0.1–0.5 game h. Storm → dense fog looks great.
 - Next: the director could steer by partial blends (aim at a profile, turn before it is reached) and must give rain time: storms need a longer run before the rain starts, and rain may keep falling for a while after the sky turns.
+
+### 2.9 Passing storms and indoor cloud rebuild (0.4.0, in-game checks passed)
+Ideas checked against the game data (2026-11-30): six suggestions, these two first.
+- **Passing storm** (group `passing`, `foggy_storm_no_rain`, hold 0.5–1 h): storms mostly leave through the same dark, windy sky that brewing uses, then move on to cloudy / showers / overcast (rarely fair). It is its own group because `brewing` leads back into `storm` (weight 6) and the cold front pushes upward. The rain trails the sky (findings §9), so it dies out under the dark sky. Flash storms get a 0.3–0.6 h `passing` step before `fair`. `foggy_storm_no_rain` now sits in two groups, so the director tracks the group (`S.group`) next to the profile.
+- **Indoor cloud rebuild** (`REBUILD_INDOORS`): after every blend a rebuild is pending; it runs once the player stands in an area labelled `interior` (`XGenAIModule.IsPointInAreaWithLabel(player:GetPos(), "interior")`, the call vanilla's `StashInventoryCollector.lua` uses). Replaces `REBUILD_NIGHT`. `mw_status` shows `indoors yes/no` and whether a rebuild is pending.
+- Simulation (2000 days): clear 9.5 %, fair 25.5 %, mist 7 %, cloudy 26 %, overcast 14 %, showers 9 %, brewing 2.6 %, storm 4 %, passing 1.5 %; 77 % of storms leave through `passing`; a storm every ~3.1 game days; 4.6 changes per day.
+- In-game checks (findings §11): ✅ (1) a storm ends in a dark sky while the rain fades over ~1 h ("wirkt richtig clean"); ✅ (2) `indoors yes` inside a house; ✅ (3) `indoors: clouds rebuilt`, the sky matches outside, and through windows/doors the sky cannot be seen at all. New: rain follows the cloud field overhead, so a rebuild can bring a storm's full rain at once.
+- Next from the same list: whole fog/grey days as a rare weather situation (`q_M48_foggy_no_rain` has full day curves, fog 7, clouds 0.7, no rain); weather after sleeping (`OnSleeping` / `OnWake` exist in `WHGame.dll`, listener source to probe). Night quest profiles (`q_M01_M02_dreamy_moonlight`, `q_M12_Apolena_night`) are frozen looks with single-key sun curves: only a narrow night window, if at all. A light module (GI, sky light) would force cvars or replace `mission_mission0.xml`: not now.
 
 ### Decided against / later
 - Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.

@@ -135,3 +135,15 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
   → The engine blends on from the **mixed state**: had it jumped back to A, rain probability would have been 0 and no rain could start. Partial blends work, so the director can mix profiles.
   → The rain controller **lags the sky by ~0.1–0.5 game h**: rain follows the mixed rain probability with a delay, so it can arrive after the sky has already turned. Sky and rain need an offset (rain decisions trail the blend).
 - Test 2: `cloudless_sunny` → `foggy_storm` 50 % → `foggy_drizzly_B` 1 h: **very dense fog** ("sehr geil"), rain only a trace (0.008 at 14:33). Half a storm for 0.5 h was too short for the rain controller to start; the storm must run longer before it rains.
+
+## 10. First play run with 0.3.0 and the screenshot series (day 51 11:14 → day 52 01:12, `mwp_shot 15`)
+- Start situation `warm`: 12:27 unknown → `summer_overcast` (2 h blend), 17:23 → `summer_overcast_B`, 23:04 → `cloudy_frequent_showers`. A slow warm front as designed: grey sky from noon, light rain from 19:10 (0.03 → 0.14, steady for hours under `summer_overcast_B`), showers 0.06–0.25 after 23:00.
+- **Night cloud rebuild is visible**: at 00:35 (`REBUILD_NIGHT`, after the blend to showers) the sky went from an even dark overcast deck (shot 00:26) to moonlit broken clouds (shot 00:41); the user saw a "light jump" around 01:00. → `REBUILD_NIGHT` off.
+- Screenshot series: one file per second at most; during a time skip several shots fall into the same second and only one file is kept (64 log shots, 56 files). Match files by time, not by count.
+
+## 11. Indoor cloud rebuild, first test with 0.4.0 (day 51 11:14–15:41)
+- `XGenAIModule.IsPointInAreaWithLabel(player:GetPos(), "interior")` works from mod Lua: `indoors yes` inside a house, `no` outside.
+- 12:00 → `cloudy_no_rain_B`; rebuild at 13:50 while indoors. Outside afterwards the cloud field matched the profile (broken cumulus → a large deck). From inside, the sky cannot be seen through windows or doors (overexposed), so the rebuild is invisible there.
+- **Rain follows the cloud field over the player, not only the profile**: `mw_set foggy_storm` at 14:13 (blend 1 h). With the old clouds still overhead, rain stayed at 0.05–0.18 from 14:59 to 15:31 (it looked like the storm had ended). Rebuild at 15:33 while indoors → rain 0.96 at 15:41. Matches §1 (instant + rebuild = rain within seconds) and §1b / §9 (no rebuild = rain comes late).
+  → A storm without a rebuild rains weakly until its clouds have drifted in. Watch whether storms feel too dry outdoors; a longer `brewing` gives the clouds time.
+- Passing storm: 16:58 `foggy_storm -> foggy_storm_no_rain` (storm->passing, blend 1 h). Rain 1.00 until 17:31, then 0.81 (17:41), 0.63 (17:46), 0.11 (18:09), 0.05 after the indoor rebuild at 18:10. The rain dies out over ~1 h under the dark sky; user: "wirkt richtig clean".

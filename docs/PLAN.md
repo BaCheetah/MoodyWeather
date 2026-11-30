@@ -139,6 +139,13 @@ The chain alone has no memory: the next step only depends on the current group a
 - Night fog base chances lowered (clear 40 %, fair 25 %, cloudy 10 %) because the high situation and wet ground raise them.
 - Simulation (2000 days): high 47 %, warm 21 %, cold 8 %, rear 24 % of the time. Overall clear 10 %, fair 26 %, mist 7 %, cloudy 26 %, overcast 15 %, showers 9 %, brewing 2.5 %, storm 4 %. In the warm front overcast+showers are 47 %, in the cold front storm+brewing 34 %. A storm every ~3.1 game days (20 % flash storms, 68 % start 12:00–22:00), mist on 28 % of mornings, 4.4 changes per day. Level steps that reverse the previous direction: 54 % (61 % without the trend).
 
+### 2.8 Spike: partial blends ✅ works (findings §9)
+The director already decides on its own every 5 real s; the hourly re-apply only holds the same profile. What is coarse is the set of ~20 whole profiles. If a new blend started mid-blend continues from the mixed state, the director could mix profiles freely (e.g. stop a blend to `showers` halfway and steer elsewhere). `mwp_partial <A> <B> <C> [at] [blend_h] [blendC_h]` sets A at once, blends A → B, and at `at` of that blend starts a blend to C; the log shows phase, progress and rain every 5 s.
+- Test 1: `mwp_partial cloudless_sunny foggy_storm cloudless_sunny 0.5 1 1`: does the half storm fade back smoothly, or does the sky pop?
+- Test 2: `mwp_partial cloudless_sunny foggy_storm foggy_drizzly_B 0.5 1 1`: half storm into dense fog.
+- Result: the engine blends on from the mixed state (smooth turn, and rain started after turning back, which is only possible from the half storm). Rain lags the sky by ~0.1–0.5 game h. Storm → dense fog looks great.
+- Next: the director could steer by partial blends (aim at a profile, turn before it is reached) and must give rain time: storms need a longer run before the rain starts, and rain may keep falling for a while after the sky turns.
+
 ### Decided against / later
 - Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.
 - MoodyRain coupling (0.006 "wet tail" for puddles/haze) → Phase 3 together with post-rain haze.

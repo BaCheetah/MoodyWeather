@@ -22,4 +22,4 @@ Console: `mw_status`, `mw_set <profile> [blend_h]`, `mw_next`, `mw_regime <high|
 ```powershell
 python -I tools/build_mod.py probe
 ```
-Installs `Mods\moodyweatherprobe`: `mwp_dump`, `mwp_set`, `mwp_watch`, `mwp_cvar`, `mwp_hold` (tag `[MWProbe]`).
+Installs `Mods\moodyweatherprobe`: `mwp_dump`, `mwp_set`, `mwp_watch`, `mwp_cvar`, `mwp_hold`, `mwp_partial`, `mwp_shot` (tag `[MWProbe]`).

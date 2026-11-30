@@ -129,3 +129,9 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - `foggy_storm_no_rain` blend 3600 at 06:46: wind picks up, dark flat light, east wind. Mood and wind fit a brewing storm; the arriving clouds **could be denser** (clouds drift in, no `RebuildClouds`).
 - `foggy_storm` blend 3600 at 07:58 (after 1.2 h of brewing): rain arrives with patience, "feels great".
   → Mist = `foggy_drizzly_B` (main) with `foggy_drizzly` only as a rare light variant. The brewing step works; give it time (≥ 1 h) so the clouds can drift in.
+
+## 9. Partial blends (spike 2.8, day 51 11:15–15:07, director off, `mwp_partial`, user screenshots)
+- Test 1: `cloudless_sunny` → blend 1 h to `foggy_storm`, at 50 % (11:58) blend 1 h back to `cloudless_sunny`. User: the turn was **smooth, no pop**. Rain stayed 0.000 during A → B, then **started after the turn** (12:03) and peaked at 0.60 (12:25), back to 0 by 12:48.
+  → The engine blends on from the **mixed state**: had it jumped back to A, rain probability would have been 0 and no rain could start. Partial blends work, so the director can mix profiles.
+  → The rain controller **lags the sky by ~0.1–0.5 game h**: rain follows the mixed rain probability with a delay, so it can arrive after the sky has already turned. Sky and rain need an offset (rain decisions trail the blend).
+- Test 2: `cloudless_sunny` → `foggy_storm` 50 % → `foggy_drizzly_B` 1 h: **very dense fog** ("sehr geil"), rain only a trace (0.008 at 14:33). Half a storm for 0.5 h was too short for the rain controller to start; the storm must run longer before it rains.

@@ -73,12 +73,50 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
 - Per-level tables: all three levels share the same profiles (findings §4).
 
-## Phase 2 — Coupling & character
-- Time-of-day and seasonal moods: misty mornings, afternoon thunderstorms, calmer nights.
-- MoodyRain already follows engine rain intensity; check the 0.006 "wet tail" for puddles/haze.
+## Phase 2 — Character: time-of-day moods
+
+Goal: the day has a rhythm. Mist in the early morning that burns off, afternoon thunderstorms, quiet nights, evenings that clear up. The profiles themselves are flat over the day (findings §7), so the rhythm comes from the director: the chain's weights and holds depend on the hour of the day.
+
+### 2.0 Data (done, findings §7)
+- `foggy_drizzly` (+ `foggy_drizzly_B`) is dry thick fog: the misty-morning profile already exists.
+- `foggy_storm_no_rain` = storm sky and wind without rain, a "storm brewing" candidate.
+- `summer_overcast_B` / `_C` already carry light rain.
+
+### 2.1 Rename `drizzle` → `mist`, make it a morning thing
+- Group `mist` = `foggy_drizzly`, `foggy_drizzly_B` (the `_B` variant has vanilla priority 0, but it is a plain weather profile, no quest content). Spike: look at `foggy_drizzly_B` at 06:00 with the probe before adding it.
+- Mist is likely only between ~03:00 and 08:00 and dissolves into `fair` / `cloudy` by mid-morning: its hold ends at a clock time (random 08:30–10:30) instead of after a duration.
+- Outside the morning, mist is (almost) never chosen; fog-heavy rain stays in `showers` / `storm`.
+
+### 2.2 Hour-of-day weight multipliers
+One table at the top of the Lua file, applied to the transition weights (target group) and holds:
+
+| window | effect (first guess, tune in play) |
+|---|---|
+| night 22–04 | holds × 1.5 (fewer changes), storm × 0.5, mist × 2 from 02:00 |
+| morning 04–09 | mist × 4, storm × 0.3 |
+| late morning 09–13 | mist × 0, clear/fair × 1.5 |
+| afternoon 13–19 | storm × 2.5, showers × 1.5 |
+| evening 19–22 | clear/fair × 1.5 (clearing up), storm × 0.7 |
+
+The weights for a change are taken at the hour the change happens; holds use the hour they start.
+
+### 2.3 Storm build-up (optional, after a visual check)
+- `overcast` → `brewing` (`foggy_storm_no_rain`, 0.5–1.5 h) → `storm`: dark sky and wind before the rain. Probe check first: does `foggy_storm_no_rain` look right, and does the blend into `foggy_storm` feel like a storm arriving?
+
+### 2.4 Tooling
+- Hour-dependent weights break the closed-form stationary distribution in `chain_stats.py`. Replace it with a Monte-Carlo run of the real Lua tables (simulate ~1000 game days): shares overall and per time window, storms per day and per afternoon, share of mornings with mist.
+
+### 2.5 Tests
+- `chain_stats` simulation hits the targets (e.g. mist on ~1 of 4 mornings, ≥ 60 % of storms in the afternoon).
+- In game: a morning from 04:00 with time skips shows mist and burn-off; one afternoon with a storm; the log names the time window for each decision.
+
+### Decided against / later
+- Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.
+- MoodyRain coupling (0.006 "wet tail" for puddles/haze) → Phase 3 together with post-rain haze.
 
 ## Phase 3 — Atmosphere & clouds
 - Post-rain haze (MoodyRain todo: not doable in SceneRain, look at HDRPostProcess).
+- MoodyRain coupling: use the 0.006 "wet tail" after showers (findings §6) for puddles/haze.
 - Own/edited TOD profiles via a level-data mod (186 variables per profile) — only if worth the whole-file override.
 - MoodyClouds if the prototype pays off.
 

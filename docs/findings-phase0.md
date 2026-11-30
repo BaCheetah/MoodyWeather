@@ -99,3 +99,25 @@ Groups: sun (color, intensity, specular), skybox, fog (bottom/top/radial), volum
 - Day 52, 10:50 → rain 0 → 1 in ~0.15 game h, ~0.3 h at 1.0, back to ~0 in ~0.15 h (whole shower ≈ 35 game minutes).
 - Afterwards `GetRainIntensity()` stayed at **0.006 for ~5 game hours**, then dropped to 0 at ~16:30. Possibly a "wet, not raining" tail (not verified).
 - Quest Skald scripts use `ChangeWeather(Profile, BlendTime)`; `HoldWeatherProfileActive` re-applies a profile every 6 h world time with BlendTime 2 s.
+
+## 7. Profile curves over the day (kutnohorsko `mission_mission0.xml`, evaluated at 05/07/09/12/15/18/21/00 h)
+Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
+
+| profile | Rain probability | Vol. fog 2 global density | Global cloudiness | Wind velocity |
+|---|---|---|---|---|
+| cloudless_sunny / _B | 0 | 2 / 2.9–3.4 | 0 / 0.08 | 1.1 |
+| semicloudy_clear / _B | 0 | 2.5 / 3 | 0.23 / 0.42 | 1.3 / 1.5 |
+| cloudy_no_rain / _B / _C | 0 | 2.5 / 4.5–5 / 2.2–3 | 0.6 / 0.63 / 0.7 | 2 / 2–2.5 / 3.2–3.5 |
+| summer_overcast | 0 | 4.2–5.7 (10 at 00 h) | 0.67 | 1.7 |
+| summer_overcast_B / _C | **0.4 / 0.3** | 4.5 / 6.4–8 | 0.48 / 0.8–0.85 | 1.2 / 2 |
+| summer_overcast_B_no_rain (prio 0) | 0 | 3.2 | 0.5 | 2 |
+| cloudy_frequent_showers / _B | 0.5 / 0.8 | 6 / 7 | 0.63 / 0.7 | 3 / 4 |
+| foggy_drizzly | **0** | **13** (40 at 00 h) | 0.5 | 0.3 |
+| foggy_drizzly_B (prio 0) | **0** | **15** | 0.35–0.49 | 0.2–0.3 |
+| foggy_storm / _B | 1 | 5 / 3 | 0.76 / 0.9 | 4–4.4 / 4.5–5.7 |
+| foggy_storm_no_rain (prio 0) | 0 | 4.5 | 0.75 | 3.5 |
+
+- **`foggy_drizzly` is dry, thick, windless fog** (rain probability 0, fog density 13 vs 2–7 elsewhere), not drizzle. With `foggy_drizzly_B` it is the natural "misty morning" profile. The director's `drizzle` group is really a `mist` group.
+- `summer_overcast_B` / `_C` carry rain (0.4 / 0.3): the `overcast` group already rains sometimes.
+- `foggy_storm_no_rain` = storm sky and wind without rain: a candidate "storm brewing" step before `foggy_storm`.
+- Almost all curves are **flat over the day**: the profiles have no built-in time-of-day mood (only sun/light curves change). Time-of-day character must come from the director.

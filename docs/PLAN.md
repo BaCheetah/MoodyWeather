@@ -15,9 +15,10 @@ Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequen
 ## Phase 0 — Spikes (in progress)
 - [x] Direct `EnvironmentModule.BlendTimeOfDay` from mod Lua without devmode → **works, instant** (findings §1)
 - [x] Lua API inventory, weather cvars, where profiles live (findings §3–5)
-- [ ] Unit of `BlendDuration`, meaning of `Force` / `RebuildClouds` for soft transitions
-- [ ] Does vanilla's 4 h roll override our profile? → decides: run in parallel vs. take over (`wh_env_RandomPresetDelay` high / own scheduling)
-- [ ] Strategy to detect quest weather without a profile getter
+- [x] Unit of `BlendDuration` → game seconds; no `RebuildClouds` = clouds drift in (findings §1b)
+- [x] `Force` does not skip the blend; its effect is unknown and not needed (findings §1b)
+- [x] Vanilla's roll overrides our profile within ≤ 10 game h (findings §1c) → decide: run in parallel vs. take over (`wh_env_RandomPresetDelay` high / own scheduling)
+- [x] Quest-weather signal: `Calendar.IsWorldTimePaused()` is true in quest scenes (wedding), false in free roam; cutscenes show up as world-time jumps (findings §1d)
 
 ## Phase 1 — Director MVP
 - Weather as a **Markov chain**: transition table between profiles (sunny → semicloudy → showers ...) instead of independent rolls.

@@ -8,10 +8,39 @@ All measured on 2026-11-30, Steam version, without `-devmode`, with the MoodyWea
 - Invalid profile names (e.g. with quotes) are ignored silently: `ok=true ret=nil`, nothing happens → the director must validate names itself.
 - Rain intensity after switching to `foggy_storm` (from 0): 0.16 after 5 s, 0.56 after ~15 s → the engine ramps rain smoothly even on an instant profile switch.
 
+## 1b. Blend without Force / RebuildClouds (day 51, user-observed)
+- `mwp_set foggy_storm 1 0 0` (11:34): lighting/fog mood switches **immediately**, wind picks up shortly after. Clouds are **not** regenerated: after ~30 s a dark storm cloud drifts past at a distance. Rain still 0.000 after 5 s.
+  → Without `RebuildClouds` the TOD variables change, but the existing volumetric cloud field stays and new clouds only drift in with the wind. That is the soft, natural look we want for the director.
+- `mwp_set cloudless_sunny 60 0 0` (12:52): sunny **almost instantly** (felt like ms).
+  → 60 game s ≈ 4 real s at time ratio ~15 (5 real s = 0.02 game h in the log), confirmed by the 3600 test below.
+- `mwp_set cloudless_sunny 3600 0 0` after an instant `foggy_storm` (day 51, 11:22): smooth, nice-looking transition of roughly **4–5 real minutes** (user estimate) ✅
+  → **`BlendDuration` is in game seconds** (3600 = 1 game h ≈ 4 real min at ratio ~15). Profile `BlendTime` 1–2 in the mission file is then most likely game hours (= 3600–7200 here).
+  → Rain does not follow the blend directly: it still rose from 0.471 to 0.673 during the first 5 s of the blend to sunny (the engine rain controller lags behind).
+- `mwp_set cloudless_sunny 3600 1 0` (day 52, 10:59, after instant `foggy_storm`): **also a smooth ~4 min blend** (user-confirmed), rain curve the same as without force (keeps rising to 0.88, then falls).
+  → `Force` does **not** skip the blend. Its effect is unknown (guess: overrides profile priority / hold time or a quest lock). Not needed for soft transitions; the director can pass `false` by default.
+
+## 1c. Vanilla takes over again (day 52, time skip, `mwp_watch 10`)
+- 10:59 set `cloudless_sunny` (blend 3600, force). Then two in-game time skips (11:02 → ~16:00, ~16:10 → ~21:10). After the second skip the sky was **cloudy** → vanilla rolled a new profile within ≤ 10 game hours; our profile is **not** sticky.
+- The time skip is a continuous fast-forward (watch ticks: 0.14 game h per 10 real s ≈ ratio 50, vs. 0.04 h ≈ ratio 15 normally), so it is a valid substitute for waiting.
+- **Rain intensity freezes during a skip** (0.445 for 11.02–15.97 h, 0.029 for 16.13–21.08 h) and only moves between/after skips (0.445 → 0.03 within ~0.1 h at 16:00; 0.029 → 0.006 at 21:10, the same 0.006 "wet tail" as in §6). The director must not read rain during a skip as "stable".
+
+## 1d. Quest weather: the Semine wedding (trosecko, day 33, user save)
+- The wedding quest scripts (`Scripts.pak`, `Quests/Final/Barbora/trosecko/svatba/...`) call Skald `ChangeWeather("cloudless_sunny", "0s")` three times (fast travel to the feast, a phase time advance, the Bohuta intermezzo). No `HoldWeatherProfileActive`. Skald `BlendTime` carries a unit suffix (`0s`).
+- **World time is paused during the feast**: every watch tick reads day 33, 19.00 h.
+- `mwp_set foggy_storm 0 1 1` during the feast **works**: rain 0.39 after 5 s, ~1.0 after ~60 s. The quest does not protect its weather.
+- Starting the brawl: rain dropped once from 0.999 to 0.120 and ramped up again within ~30 s (cause unknown; some quest/fight trigger reset the rain controller, but not the profile).
+- The end-of-wedding cutscene jumps to day 34, 09:00 and the new scene is **sunny with rain 0 instantly** → the quest's `ChangeWeather` at the next trigger overrides us.
+- Conclusion for the director: quest weather is not protected and not re-held here, only set at triggers. Signals to back off: `Calendar.IsWorldTimePaused()` (feast), a cutscene (`Cutscene.cfg` cvar override loads in the log), a world-time jump.
+- Second run with clock logging: `IsWorldTimePaused() = true` during the whole feast (18:00 and 19:00 saves) and still `true` right after the end cutscene (day 34, 09:00). `IsFakedTimeOfDay() = false`, `GetWorldTimeRatio() = 15` throughout. The cutscene shows up as a **15 h time jump** (watch mark). Rain again dipped once (0.44 → 0.31 → 0.75) during the brawl.
+- `Script.SetTimer` timers **do not survive loading a save** (watch stopped after a game over → reload, had to be restarted). The director must re-arm its timer after every load.
+- Clicking on through the post-wedding cutscenes: another jump to day 35, 07:00 (+22 h, with a cutscene). Standing in the open world afterwards, the clock still crawls (07.00 → 07.01 h over minutes) and `IsWorldTimePaused() = true` → the follow-up quest still holds time, or the flag means something else.
+- Free-roam control (kutnohorsko save, day 52, 10:36): clock runs (+0.04 h per 10 s) and **`IsWorldTimePaused() = false`** ✅ → the flag is a usable "quest holds the scene" signal: the director does not touch the weather while it is `true`, nor right after a big time jump.
+- First attempt arrived as `Set 'foggy' ... force=false` (console input mangled) and did nothing → the probe should warn on unknown profile names.
+
 ## 2. Open questions
-- **Unit of `BlendDuration`** and what `Force` does. Next test: `mwp_set foggy_storm 1 0 0` and `mwp_set cloudless_sunny 60 0 0` (no force, no RebuildClouds). Profile `BlendTime` values in the mission file are 1–2 (game hours?).
-- **Does vanilla override us** at its next roll (`wh_env_RandomPresetDelay` = 4 h)? Test: set `foggy_storm`, `mwp_watch 10`, wait 5–8 game hours.
-- **Detecting quest weather** without a profile getter (ideas: our own bookkeeping + watching for rain changes we did not cause; hooking Skald `ChangeWeather` is unknown).
+- What `Force` actually does (no visible effect on the blend, see 1b).
+- **When exactly** vanilla rolls (4 h after our set, or on its own 4 h grid) → only matters if we run in parallel; taking over (high `wh_env_RandomPresetDelay` or re-applying our profile) avoids the question.
+- **Detecting quest weather** without a profile getter (ideas: our own bookkeeping + watching for rain changes we did not cause; paused world time and time jumps, see 1d; is `IsWorldTimePaused` true during the feast? not yet logged; hooking Skald `ChangeWeather` is unknown).
 - `wh_env_debugTod 1` showed no overlay (probably cheat-protected without devmode).
 
 ## 3. Weather cvars (defaults on the user's install)

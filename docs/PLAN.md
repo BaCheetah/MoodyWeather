@@ -20,7 +20,9 @@ Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequen
 - [x] Vanilla's roll overrides our profile within ≤ 10 game h (findings §1c) → decide: run in parallel vs. take over (`wh_env_RandomPresetDelay` high / own scheduling)
 - [x] Quest-weather signal: `Calendar.IsWorldTimePaused()` is true in quest scenes (wedding), false in free roam; cutscenes show up as world-time jumps (findings §1d)
 
-## Phase 1 — Director MVP
+## Phase 1 — Director MVP (0.1.0 built, first in-game test passed)
+
+First test (day 51 11:14 → day 52 15:00, time skips): loads, re-arms after a save load, five believable changes (fair → overcast → showers → cloudy → showers), user: "felt ok", no visible jump from the hourly re-apply. No storm: by the chain math storm gets ~2 % of the time (~1.7 storms per 10 game days), clear ~10 %, cloudy+overcast ~48 %. Vanilla's priorities give storm ~10 % and clear ~12 % of rolls → tuning needed (1.5).
 
 Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[MoodyWeather]`) that replaces vanilla's independent random rolls with weather that develops: clear skies cloud over, showers come and go, storms build up and clear off. Every change is a soft blend, and quest weather is never touched.
 
@@ -57,8 +59,13 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - `mw_off` / `mw_on`: stop re-applying, so vanilla takes over at its next hold timeout / take weather over again.
 
 ### 1.4 Build & test
-- `tools/build_probe.py` → general `tools/build_mod.py <mod>` for probe and director.
+- `tools/build_mod.py <director|probe>` builds and installs either mod ✅.
 - In-game checks: (1) a play session with time skips shows a believable sequence in the log, with no jump bigger than one step; (2) the Semine wedding save: the director backs off while time is paused; (3) loading a save re-arms the timer (`OnGameplayStarted` log line); (4) `mw_off` hands weather back to vanilla (changes within a few game hours).
+
+### 1.5 Tuning (on the user's list, needs real play time)
+- 0.1.1 weights/holds: clear 17 %, fair 23 %, cloudy 19 %, overcast 16 %, showers 13 %, drizzle 6 %, storm 7 % of game time; a change every ~5 game h, a storm every ~2 game days (0.1.0 had storm 2 %, clear 10 %).
+- Check every change with `python -I tools/chain_stats.py` (reads the Lua tables) before testing in game.
+- Open questions for play testing: do changes come too often/rarely, are storms too short (1.5–3 h), does clear weather last long enough, do the 1–2 h blends feel right?
 
 ### Not in the MVP
 - Persistence across saves (decided: none; after a load we continue from "unknown").

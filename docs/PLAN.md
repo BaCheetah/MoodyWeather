@@ -65,7 +65,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 
 ### 1.5 Tuning (on the user's list, needs real play time)
 - 0.1.1 weights/holds: clear 17 %, fair 23 %, cloudy 19 %, overcast 16 %, showers 13 %, drizzle 6 %, storm 7 % of game time; a change every ~5 game h, a storm every ~2 game days (0.1.0 had storm 2 %, clear 10 %).
-- Check every change with `python -I tools/chain_stats.py` (reads the Lua tables) before testing in game.
+- Check every change with `python -I tools/weather_sim.py` (reads the Lua tables) before testing in game.
 - Open questions for play testing: do changes come too often/rarely, are storms too short (1.5–3 h), does clear weather last long enough, do the 1–2 h blends feel right?
 
 ### Not in the MVP
@@ -73,7 +73,9 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
 - Per-level tables: all three levels share the same profiles (findings §4).
 
-## Phase 2 — Character: time-of-day moods
+## Phase 2 — Character: time-of-day moods (0.2.0 built, in-game test pending)
+
+0.2.0 simulation (`tools/weather_sim.py`, 2000 days): clear 13 %, fair 24 %, mist 8 %, cloudy 21 %, overcast 14 %, showers 11 %, brewing 4 %, storm 6 % of game time; 4.6 changes per day; a storm every ~3 game days, ~72 % of them start between 12:00 and 22:00; mist on ~30 % of mornings at 06:30. Storm hold raised to 2–4 h (a storm felt over too quickly in the visual check, partly because the director was off then).
 
 Goal: the day has a rhythm. Mist in the early morning that burns off, afternoon thunderstorms, quiet nights, evenings that clear up. The profiles themselves are flat over the day (findings §7), so the rhythm comes from the director: the chain's weights and holds depend on the hour of the day.
 
@@ -83,7 +85,7 @@ Goal: the day has a rhythm. Mist in the early morning that burns off, afternoon 
 - `summer_overcast_B` / `_C` already carry light rain.
 
 ### 2.1 Rename `drizzle` → `mist`, make it a morning thing
-- Group `mist` = `foggy_drizzly`, `foggy_drizzly_B` (the `_B` variant has vanilla priority 0, but it is a plain weather profile, no quest content). Spike: look at `foggy_drizzly_B` at 06:00 with the probe before adding it.
+- Group `mist` = `foggy_drizzly_B` (weight 0.85, golden dawn mist) + `foggy_drizzly` (0.15, barely visible haze) ✅ checked in game (findings §8). Burn-off into `fair` with a 1 h blend looks right.
 - Mist is likely only between ~03:00 and 08:00 and dissolves into `fair` / `cloudy` by mid-morning: its hold ends at a clock time (random 08:30–10:30) instead of after a duration.
 - Outside the morning, mist is (almost) never chosen; fog-heavy rain stays in `showers` / `storm`.
 
@@ -100,14 +102,15 @@ One table at the top of the Lua file, applied to the transition weights (target 
 
 The weights for a change are taken at the hour the change happens; holds use the hour they start.
 
-### 2.3 Storm build-up (optional, after a visual check)
-- `overcast` → `brewing` (`foggy_storm_no_rain`, 0.5–1.5 h) → `storm`: dark sky and wind before the rain. Probe check first: does `foggy_storm_no_rain` look right, and does the blend into `foggy_storm` feel like a storm arriving?
+### 2.3 Storm build-up
+- `overcast` → `brewing` (`foggy_storm_no_rain`, hold 1–2 h) → `storm`: dark sky and wind before the rain ✅ checked in game (findings §8). Clouds could be denser on arrival; a longer brewing hold gives them time to drift in. Most storms go through `brewing`, a few still come straight from `showers`.
 
 ### 2.4 Tooling
-- Hour-dependent weights break the closed-form stationary distribution in `chain_stats.py`. Replace it with a Monte-Carlo run of the real Lua tables (simulate ~1000 game days): shares overall and per time window, storms per day and per afternoon, share of mornings with mist.
+- ✅ `tools/weather_sim.py` replaces `chain_stats.py`: Monte-Carlo run of the real Lua tables (GROUPS, NEXT, MOODS), shares overall and per time window, storms per day and their start window, mornings with mist.
 
 ### 2.5 Tests
-- `chain_stats` simulation hits the targets (e.g. mist on ~1 of 4 mornings, ≥ 60 % of storms in the afternoon).
+- ✅ `weather_sim` hits the targets: mist on ~30 % of mornings, ~72 % of storms start 12:00–22:00.
+- In game, first run (day 51 23:02 → day 53 09:21, time skips): loads clean; mist came on both nights (01:02 `foggy_drizzly`, 02:04 `foggy_drizzly_B`), burn-off started 08:37 / 09:21 (1.5 h blend). Visually `foggy_drizzly_B` was still dense just before 09:00, thinning before 11:00, gone before 12:00 (the fog trails the blend by ~1 h). Afternoon `fair → cloudy`, evening clearing; no storm yet (one in ~3 days).
 - In game: a morning from 04:00 with time skips shows mist and burn-off; one afternoon with a storm; the log names the time window for each decision.
 
 ### Decided against / later

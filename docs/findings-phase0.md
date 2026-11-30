@@ -121,3 +121,11 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - `summer_overcast_B` / `_C` carry rain (0.4 / 0.3): the `overcast` group already rains sometimes.
 - `foggy_storm_no_rain` = storm sky and wind without rain: a candidate "storm brewing" step before `foggy_storm`.
 - Almost all curves are **flat over the day**: the profiles have no built-in time-of-day mood (only sun/light curves change). Time-of-day character must come from the director.
+
+## 8. Mist and storm build-up, visual check (day 52, 05:37–08:00, director off, user screenshots)
+- `foggy_drizzly` at 05:37 (instant): **hardly reads as fog**, a light haze in the forest edge only.
+- `foggy_drizzly_B` at 05:41 (instant): **strong golden dawn mist**, sun rays through the trees, low visibility. The misty-morning profile.
+- `semicloudy_clear` blend 3600 from `foggy_drizzly_B` at 05:53: the mist **burns off slowly and believably** over the blend (user: "zerfällt langsam und glaubwürdig").
+- `foggy_storm_no_rain` blend 3600 at 06:46: wind picks up, dark flat light, east wind. Mood and wind fit a brewing storm; the arriving clouds **could be denser** (clouds drift in, no `RebuildClouds`).
+- `foggy_storm` blend 3600 at 07:58 (after 1.2 h of brewing): rain arrives with patience, "feels great".
+  → Mist = `foggy_drizzly_B` (main) with `foggy_drizzly` only as a rare light variant. The brewing step works; give it time (≥ 1 h) so the clouds can drift in.

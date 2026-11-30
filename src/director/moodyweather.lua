@@ -1,6 +1,7 @@
 -- MoodyWeather: weather director for Kingdom Come: Deliverance II.
 -- Replaces vanilla's independent random weather with a chain that develops
--- (clear -> fair -> cloudy -> overcast -> showers -> drizzle -> storm and back),
+-- (clear -> fair -> cloudy -> overcast -> showers -> storm and back) with a daily rhythm
+-- (morning mist that burns off, afternoon storms that build up, quiet nights),
 -- blends every change softly and backs off whenever a quest holds the scene.
 --
 -- How it works (measured facts: docs/findings-phase0.md):
@@ -22,37 +23,51 @@ local M = MoodyWeather
 -- Tuning (everything that shapes the weather lives here)
 ----------------------------------------------------------------------------------------------
 
--- Groups from clear to stormy. `profiles`: vanilla profile name, weight (vanilla Priority),
--- blend (vanilla BlendTime, game hours). `hold`: how long the group stays, game hours (min, max).
+-- Weather groups. `level`: 1 clear .. 6 storm, a change of 2+ levels blends longer.
+-- `profiles`: vanilla profile name, weight, blend (vanilla BlendTime, game hours).
+-- `hold`: how long the group stays, game hours (min, max).
+-- `holdUntil`: instead of a duration, the group ends at a clock time (random between the two hours);
+--   used for morning mist that burns off by mid-morning.
 local GROUPS = {
-	{ id = "clear",    hold = { 4, 9 },   profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
-	{ id = "fair",     hold = { 3, 7 },   profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
-	{ id = "cloudy",   hold = { 2, 5 },   profiles = { { "cloudy_no_rain", 0.5, 1.5 }, { "cloudy_no_rain_B", 0.6, 1.5 }, { "cloudy_no_rain_C", 0.2, 1 } } },
-	{ id = "overcast", hold = { 2, 4 },   profiles = { { "summer_overcast", 0.2, 2 }, { "summer_overcast_B", 0.2, 2 }, { "summer_overcast_C", 0.1, 2 } } },
-	{ id = "showers",  hold = { 1.5, 3.5 }, profiles = { { "cloudy_frequent_showers", 0.5, 1.5 }, { "cloudy_frequent_showers_B", 0.5, 1.5 } } },
-	{ id = "drizzle",  hold = { 1.5, 3.5 }, profiles = { { "foggy_drizzly", 0.1, 1.5 } } },
-	{ id = "storm",    hold = { 1.5, 3 }, profiles = { { "foggy_storm", 0.3, 1 }, { "foggy_storm_B", 0.2, 1 } } },
+	{ id = "clear",    level = 1, hold = { 4, 9 },     profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
+	{ id = "fair",     level = 2, hold = { 3, 7 },     profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
+	{ id = "mist",     level = 2, hold = { 0.5, 1 },   holdUntil = { 8.5, 10.5 }, profiles = { { "foggy_drizzly_B", 0.85, 1.5 }, { "foggy_drizzly", 0.15, 1.5 } } },
+	{ id = "cloudy",   level = 3, hold = { 2, 5 },     profiles = { { "cloudy_no_rain", 0.5, 1.5 }, { "cloudy_no_rain_B", 0.6, 1.5 }, { "cloudy_no_rain_C", 0.2, 1 } } },
+	{ id = "overcast", level = 4, hold = { 2, 4 },     profiles = { { "summer_overcast", 0.2, 2 }, { "summer_overcast_B", 0.2, 2 }, { "summer_overcast_C", 0.1, 2 } } },
+	{ id = "showers",  level = 5, hold = { 1.5, 3.5 }, profiles = { { "cloudy_frequent_showers", 0.5, 1.5 }, { "cloudy_frequent_showers_B", 0.5, 1.5 } } },
+	{ id = "brewing",  level = 5, hold = { 1, 2 },     profiles = { { "foggy_storm_no_rain", 1, 1 } } },
+	{ id = "storm",    level = 6, hold = { 2, 4 },     profiles = { { "foggy_storm", 0.3, 1 }, { "foggy_storm_B", 0.2, 1 } } },
 }
 
--- Transition weights between groups (Markov chain). Mostly one step, rarely two,
--- never from clear straight into rain. Staying in a group picks another variant.
--- Long-run share of game time with these weights and holds (python -I tools/chain_stats.py):
---   clear 17 %, fair 23 %, cloudy 19 %, overcast 16 %, showers 13 %, drizzle 6 %, storm 7 %
---   -> a change every ~5 game hours, a storm every ~2 game days.
--- Vanilla priorities for comparison: storm ~10 %, clear ~12 % of rolls.
+-- Transition weights between groups (Markov chain), before the time-of-day moods below.
+-- Mostly one step, rarely two, never from clear straight into rain. Staying in a group picks
+-- another variant. Storms mostly build up through `brewing` (dark sky and wind, no rain yet).
+-- Check the long-run result with: python -I tools/weather_sim.py
 local NEXT = {
-	clear    = { clear = 3, fair = 5, cloudy = 1 },
-	fair     = { clear = 4, fair = 2, cloudy = 3, overcast = 1 },
-	cloudy   = { fair = 3, cloudy = 1, overcast = 3, showers = 2 },
-	overcast = { cloudy = 2, overcast = 1, showers = 2, drizzle = 1, storm = 2 },
-	showers  = { fair = 1, cloudy = 2, overcast = 1, showers = 1, drizzle = 1, storm = 3 },
-	drizzle  = { cloudy = 2, overcast = 2, showers = 2, drizzle = 1, storm = 1 },
-	storm    = { cloudy = 1, overcast = 2, showers = 3, drizzle = 2 },
+	clear    = { clear = 3, fair = 5, cloudy = 1, mist = 1 },
+	fair     = { clear = 3, fair = 2, cloudy = 4, overcast = 1, mist = 1 },
+	mist     = { clear = 2, fair = 5, cloudy = 2 },
+	cloudy   = { fair = 3, cloudy = 1, overcast = 3, showers = 2, brewing = 0.5, mist = 1 },
+	overcast = { cloudy = 2, overcast = 1, showers = 2, brewing = 3, mist = 1 },
+	showers  = { fair = 1, cloudy = 2, overcast = 1, showers = 1, brewing = 1, storm = 1 },
+	brewing  = { storm = 6, showers = 2, overcast = 1 },
+	storm    = { cloudy = 1, overcast = 2, showers = 4 },
+}
+
+-- Time-of-day moods: multipliers on the transition weights (by target group) and on the hold.
+-- The window is taken at the hour a change happens. Windows wrap around midnight.
+local MOODS = {
+	{ name = "night",        from = 22, to = 1,  hold = 1.5, mult = { mist = 0, brewing = 0.4, storm = 0.5 } },
+	{ name = "before dawn",  from = 1,  to = 5,  hold = 1,   mult = { mist = 10, brewing = 0.3, storm = 0.5 } },
+	{ name = "morning",      from = 5,  to = 9,  hold = 1,   mult = { mist = 5, brewing = 0.3, storm = 0.5 } },
+	{ name = "late morning", from = 9,  to = 12, hold = 1,   mult = { mist = 0, cloudy = 1.5, overcast = 1.3, brewing = 1.5 } },
+	{ name = "afternoon",    from = 12, to = 18, hold = 0.8, mult = { mist = 0, clear = 0.6, cloudy = 1.3, overcast = 1.5, brewing = 5, storm = 2, showers = 1.3 } },
+	{ name = "evening",      from = 18, to = 22, hold = 1,   mult = { mist = 0, clear = 1.5, fair = 1.2, brewing = 0.5, storm = 1.5 } },
 }
 
 -- Where to start when the current weather is unknown (after a load or a quest scene).
-local START_DRY = { fair = 3, cloudy = 3, overcast = 1 }
-local START_WET = { overcast = 1, showers = 3, drizzle = 1 }
+local START_DRY = { fair = 3, cloudy = 3, overcast = 1, mist = 1 }
+local START_WET = { overcast = 1, showers = 3, brewing = 1 }
 local WET_RAIN = 0.3            -- rain intensity above which "unknown" counts as wet
 
 local TICK_MS = 5000            -- real-time poll; all decisions are in game hours
@@ -72,9 +87,9 @@ local function log(fmt, ...)
 	System.LogAlways("[MoodyWeather] " .. (ok and msg or tostring(fmt)))
 end
 
-local GROUP_BY_ID, GROUP_INDEX, PROFILE = {}, {}, {}
-for i, g in ipairs(GROUPS) do
-	GROUP_BY_ID[g.id], GROUP_INDEX[g.id] = g, i
+local GROUP_BY_ID, PROFILE = {}, {}
+for _, g in ipairs(GROUPS) do
+	GROUP_BY_ID[g.id] = g
 	for _, p in ipairs(g.profiles) do PROFILE[p[1]] = { group = g.id, weight = p[2], blend = p[3] } end
 end
 
@@ -114,6 +129,29 @@ local function clock(t)
 	local d = math.floor(t / 24)
 	local h = t - d * 24
 	return string.format("day %d %02d:%02d", d, math.floor(h), math.floor((h % 1) * 60))
+end
+
+local function hourOf(t) return t - math.floor(t / 24) * 24 end
+
+local function moodAt(t)
+	local h = hourOf(t)
+	for _, m in ipairs(MOODS) do
+		if (m.from <= m.to and h >= m.from and h < m.to) or (m.from > m.to and (h >= m.from or h < m.to)) then
+			return m
+		end
+	end
+	return { name = "-", hold = 1, mult = {} }
+end
+
+-- Transition weights shaped by the time-of-day mood.
+local function moodWeights(base, mood)
+	local out, any = {}, false
+	for g, w in pairs(base) do
+		local f = mood.mult[g]
+		if f == nil then f = 1 end
+		if w * f > 0 then out[g], any = w * f, true end
+	end
+	return any and out or base
 end
 
 local function timePaused()
@@ -159,11 +197,23 @@ local function pickProfile(groupId, avoid)
 	return weighted(choices)
 end
 
--- Apply a profile now and schedule the next change after its blend + a random hold.
+-- Hold time for a group starting at `startAt`: a random duration shaped by the mood, or,
+-- for `holdUntil` groups, until the next occurrence of a random clock time.
+local function holdFor(g, startAt)
+	if g.holdUntil then
+		local untilH = rand(g.holdUntil[1], g.holdUntil[2])
+		local wait = untilH - hourOf(startAt)
+		if wait < 0 then wait = wait + 24 end
+		if wait <= 12 then return math.max(wait, g.hold[1]) end
+	end
+	return rand(g.hold[1], g.hold[2]) * moodAt(startAt).hold
+end
+
+-- Apply a profile now and schedule the next change after its blend + a hold.
 local function apply(name, blendH, reason, now)
 	local info = PROFILE[name]
 	local g = GROUP_BY_ID[info.group]
-	local hold = rand(g.hold[1], g.hold[2])
+	local hold = holdFor(g, now + blendH)
 	if not blendTo(name, blendH) then return end
 	local from = S.profile or "unknown"
 	S.profile = name
@@ -171,21 +221,18 @@ local function apply(name, blendH, reason, now)
 	S.blendEndsAt = now + blendH
 	S.nextChangeAt = S.blendEndsAt + hold
 	S.backoff = nil
-	log("%s  %s -> %s (%s, blend %.1f h, hold %.1f h, next %s)",
-		clock(now), from, name, reason, blendH, hold, clock(S.nextChangeAt))
+	log("%s  %s -> %s (%s, %s, blend %.1f h, hold %.1f h, next %s)",
+		clock(now), from, name, reason, moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
 end
 
 local function change(now, reason)
 	local fromGroup = S.profile and PROFILE[S.profile].group
-	local toGroup
-	if fromGroup then
-		toGroup = weighted(NEXT[fromGroup])
-	else
-		toGroup = weighted(rain() > WET_RAIN and START_WET or START_DRY)
-	end
+	local mood = moodAt(now)
+	local base = fromGroup and NEXT[fromGroup] or (rain() > WET_RAIN and START_WET or START_DRY)
+	local toGroup = weighted(moodWeights(base, mood))
 	local name = pickProfile(toGroup, S.profile)
 	local blendH = PROFILE[name].blend
-	if fromGroup and math.abs(GROUP_INDEX[toGroup] - GROUP_INDEX[fromGroup]) >= 2 then
+	if fromGroup and math.abs(GROUP_BY_ID[toGroup].level - GROUP_BY_ID[fromGroup].level) >= 2 then
 		blendH = blendH * FAR_STEP_BLEND
 	end
 	blendH = math.min(blendH, MAX_BLEND_H)

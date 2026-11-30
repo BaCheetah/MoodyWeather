@@ -41,8 +41,8 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul", removed from the u
 
 ## 6. Repo Layout & Build
 - `src/probe/` — **MoodyWeatherProbe** (Phase-0 dev tool): `mwp_dump` (API + weather cvars), `mwp_set <profile> [blend=0] [force=1] [rebuild=1]`, `mwp_watch [sec]` (logs game time, rain intensity and clock state: paused, faked TOD, time ratio, time jumps; 0 = off; `mwp_set` warns on unknown profile names), `mwp_cvar <name> [value]` (read or set a cvar, logs the read-back), `mwp_hold <profile> [every_h=1] [blend=3600]` (re-applies a profile every N game hours, 0 = off). Tag `[MWProbe]`.
-- `src/director/` — **MoodyWeather** director (`moodyweather.lua`, tag `[MoodyWeather]`): weather chain over profile groups, hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_lock`, `mw_off`, `mw_on`.
-- `tools/chain_stats.py` — long-run weather shares of the director chain, parsed from the Lua tuning tables; run after every tuning change.
+- `src/director/` — **MoodyWeather** director (`moodyweather.lua`, tag `[MoodyWeather]`): weather chain over profile groups with time-of-day moods (MOODS), hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_lock`, `mw_off`, `mw_on`.
+- `tools/weather_sim.py` — simulates the director over ~2000 game days from the Lua tuning tables (GROUPS, NEXT, MOODS): share per group overall and per time-of-day window, storms per day and when they start, mornings with mist. Run after every tuning change.
 - `tools/build_mod.py <director|probe>` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs:
   ```powershell
   python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]

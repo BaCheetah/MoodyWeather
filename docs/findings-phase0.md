@@ -37,6 +37,18 @@ All measured on 2026-11-30, Steam version, without `-devmode`, with the MoodyWea
 - Free-roam control (kutnohorsko save, day 52, 10:36): clock runs (+0.04 h per 10 s) and **`IsWorldTimePaused() = false`** ✅ → the flag is a usable "quest holds the scene" signal: the director does not touch the weather while it is `true`, nor right after a big time jump.
 - First attempt arrived as `Set 'foggy' ... force=false` (console input mangled) and did nothing → the probe should warn on unknown profile names.
 
+## 1e. Spike 1.0: `wh_env_RandomPresetDelay` does not stop the change (day 51)
+- `System.SetCVar("wh_env_RandomPresetDelay", 10000)` from mod Lua without devmode **works** (read-back 4 → 10000, stays 10000 in every watch line). Cvar writes are not blocked.
+- Then `foggy_storm` (blend 3600, no force) at 11:28 and three time skips: storm after skip 1 (15:38), **gone after skip 2** (rain 0.73 → 0.03 within 0.1 h at 19:37), cloudy after skip 3 (23:47). The change happened somewhere between 15:38 and 19:37 (4–8 h after our set; rain is frozen during skips, so no finer timing).
+  → Something other than the 4 h random roll changes the profile. Strong suspect: the profile's own `HoldTime` (`foggy_storm`: blend 1 + hold 2 game h). `WHGame.dll` has a weather debug string with `BlendTime, Duration, CurrentTime, RestTime` per state, which fits a per-profile hold timer that picks a new profile when it runs out.
+- Time skip runs at `GetWorldTimeRatio() = 43.75` (normal 15).
+
+## 1f. Spike 1.0b: re-applying holds the weather ✅ (day 51–52)
+- `mwp_hold foggy_storm 1` (re-apply `BlendTimeOfDay("foggy_storm", 3600, false)` every game hour) from day 51, 11:20 to day 52, 10:53: **storm the whole time, 23.5 game hours**, through several time skips and a longer skip at ratio 101.25. Rain 0.79 → 0.96 → 0.99, never dropped. 23 re-applies, all `ok=true`. User verdict: "großer Erfolg".
+- Re-applying the active profile shows no visible jump (user-observed).
+  → **Takeover strategy: re-apply our profile about every game hour** (shorter than the shortest vanilla `HoldTime`, 1 h). Re-applying resets the profile's hold timer, so vanilla never gets to its own change. `wh_env_RandomPresetDelay` does not need to be touched.
+- Every re-apply must still respect the back-off (paused time / time jump), otherwise we would overwrite quest weather the next hour.
+
 ## 2. Open questions
 - What `Force` actually does (no visible effect on the blend, see 1b).
 - **When exactly** vanilla rolls (4 h after our set, or on its own 4 h grid) → only matters if we run in parallel; taking over (high `wh_env_RandomPresetDelay` or re-applying our profile) avoids the question.

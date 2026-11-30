@@ -40,7 +40,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul", removed from the u
 - No local Lua interpreter: Lua syntax is only checked in game (look for the "geladen" log line).
 
 ## 6. Repo Layout & Build
-- `src/probe/` — **MoodyWeatherProbe** (Phase-0 dev tool): `mwp_dump` (API + weather cvars), `mwp_set <profile> [blend=0] [force=1] [rebuild=1]`, `mwp_watch [sec]` (logs game time, rain intensity and clock state: paused, faked TOD, time ratio, time jumps; 0 = off; `mwp_set` warns on unknown profile names). Tag `[MWProbe]`.
+- `src/probe/` — **MoodyWeatherProbe** (Phase-0 dev tool): `mwp_dump` (API + weather cvars), `mwp_set <profile> [blend=0] [force=1] [rebuild=1]`, `mwp_watch [sec]` (logs game time, rain intensity and clock state: paused, faked TOD, time ratio, time jumps; 0 = off; `mwp_set` warns on unknown profile names), `mwp_cvar <name> [value]` (read or set a cvar, logs the read-back), `mwp_hold <profile> [every_h=1] [blend=3600]` (re-applies a profile every N game hours, 0 = off). Tag `[MWProbe]`.
 - `tools/build_probe.py` — packs `dist\moodyweatherprobe\` and installs it into `<game>\Mods\moodyweatherprobe` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs:
   ```powershell
   python -I tools/build_probe.py [--game <KCD2 folder>] [--no-install]

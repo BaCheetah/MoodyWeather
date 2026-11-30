@@ -12,7 +12,7 @@ An atmosphere suite for KCD2 where every module stands alone and has one job:
 
 Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequency timers, quest weather wins, patch instead of replace, small toggleable modules).
 
-## Phase 0 — Spikes (in progress)
+## Phase 0 — Spikes (done)
 - [x] Direct `EnvironmentModule.BlendTimeOfDay` from mod Lua without devmode → **works, instant** (findings §1)
 - [x] Lua API inventory, weather cvars, where profiles live (findings §3–5)
 - [x] Unit of `BlendDuration` → game seconds; no `RebuildClouds` = clouds drift in (findings §1b)
@@ -21,11 +21,49 @@ Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequen
 - [x] Quest-weather signal: `Calendar.IsWorldTimePaused()` is true in quest scenes (wedding), false in free roam; cutscenes show up as world-time jumps (findings §1d)
 
 ## Phase 1 — Director MVP
-- Weather as a **Markov chain**: transition table between profiles (sunny → semicloudy → showers ...) instead of independent rolls.
-- Hold times in game hours (randomised around a base), soft blends.
-- Backs off for quest weather and `q_*` profiles.
-- Console: `mw_status`, `mw_set <profile>`, `mw_lock`, `mw_next`; a log line explains every change.
-- State: none persisted by default (re-roll after load) — decision open (optional kcd2db).
+
+Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[MoodyWeather]`) that replaces vanilla's independent random rolls with weather that develops: clear skies cloud over, showers come and go, storms build up and clear off. Every change is a soft blend, and quest weather is never touched.
+
+### 1.0 Spike: take over from vanilla ✅ (findings §1e, §1f)
+- `wh_env_RandomPresetDelay = 10000` can be set but does **not** stop the change; the profile's own hold timer does it.
+- **Re-applying our profile every game hour holds it** (storm for 23.5 game hours, no visible jump). That is the takeover: the director re-applies its current profile each game hour, no cvars touched, so nothing to restore when the mod is removed.
+- Do not touch `wh_env_WeatherUpdateEnabled`: it gates the whole weather system, rain controller included.
+
+### 1.1 Weather chain (data)
+- Groups of vanilla profiles, ordered from clear to stormy:
+  `clear` (cloudless_sunny, _B) → `fair` (semicloudy_clear, _B) → `cloudy` (cloudy_no_rain, _B, _C) → `overcast` (summer_overcast, _B, _C) → `showers` (cloudy_frequent_showers, _B) → `drizzle` (foggy_drizzly) → `storm` (foggy_storm, _B).
+- Transition table between **groups** (Markov chain): mostly stay or move one step, rarely two, never clear → storm. Inside a group a variant is picked at random (weighted by the vanilla `Priority`).
+- Hold time per group in game hours (random within a range, e.g. clear 3–8 h, storm 1–2 h).
+- Blend time = vanilla `BlendTime` of the target profile × 3600 game s (1–2 game h ≈ 4–8 real min), longer for big steps.
+- Never: `q_*`, `dream`, `x_*`, `*_no_rain`, `foggy_drizzly_B` (priority 0, quest/special use).
+- Everything in one Lua table at the top of the file so it can be tuned without touching the logic.
+
+### 1.2 Director loop
+- Timer every 5 real s (`Script.SetTimer`). Work happens in game hours: compare world time (`day * 24 + hour`) with `nextChangeAt`.
+- **Hold** (findings §1f): re-apply the current profile every game hour so vanilla's hold timer never runs out. While a blend is still running, re-apply with the remaining blend time, not the full one.
+- **Re-arm after each load**: timers die on load (findings §1d). Hook `UIAction.RegisterEventSystemListener(..., "System", "OnGameplayStarted", ...)` (the pattern several installed mods use); on every event, kill the old timer and start a new one.
+- **Back off** (nothing changes, timer keeps running):
+  - `Calendar.IsWorldTimePaused()` is true (quest scene, findings §1d),
+  - the world time jumped more than 1 h between two ticks (cutscene/quest/fast travel). After a jump the current weather may come from the quest, so the director waits one full hold time before the next change.
+- After a load the active profile is unknown (no getter): the state becomes "unknown", the first change comes after a short random hold (0.5–2 h) and blends softly from whatever is there.
+- No `RebuildClouds` and `Force = false` (findings §1b).
+- One log line per decision: `[MoodyWeather] 14.20 h  cloudy_no_rain → cloudy_frequent_showers (cloudy→showers, blend 1.5 h, hold 2.6 h)`.
+
+### 1.3 Console
+- `mw_status`: current group/profile (or "unknown"), next change in game hours, last re-apply, back-off reason.
+- `mw_set <profile> [blend_h]`: set a profile now (name validated), the chain continues from there.
+- `mw_next`: pick the next transition now.
+- `mw_lock [0|1]`: freeze the current weather.
+- `mw_off` / `mw_on`: stop re-applying, so vanilla takes over at its next hold timeout / take weather over again.
+
+### 1.4 Build & test
+- `tools/build_probe.py` → general `tools/build_mod.py <mod>` for probe and director.
+- In-game checks: (1) a play session with time skips shows a believable sequence in the log, with no jump bigger than one step; (2) the Semine wedding save: the director backs off while time is paused; (3) loading a save re-arms the timer (`OnGameplayStarted` log line); (4) `mw_off` hands weather back to vanilla (changes within a few game hours).
+
+### Not in the MVP
+- Persistence across saves (decided: none; after a load we continue from "unknown").
+- Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
+- Per-level tables: all three levels share the same profiles (findings §4).
 
 ## Phase 2 — Coupling & character
 - Time-of-day and seasonal moods: misty mornings, afternoon thunderstorms, calmer nights.
@@ -38,5 +76,5 @@ Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequen
 
 ## Open decisions
 - Repo: MoodyWeather separate, MoodyRain stays independent (current).
-- Persistence: none vs. optional kcd2db.
+- Persistence: none in the MVP (continue from "unknown" after a load); optional kcd2db later.
 - UI: console first, menu maybe later.

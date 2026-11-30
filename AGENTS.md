@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 - **Project**: **MoodyWeather**, an atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
-- **Repository Path**: `<repo>` (no remote yet)
+- **Repository Path**: `<repo>` (GitHub: `BaCheetah/MoodyWeather`, branch `main`)
 - **Game folder**: `C:\Program Files (x86)\Steam\steamapps\common\KingdomComeDeliverance2` (Steam, game 1.5.x)
 - **Sister projects** (separate repos/folders, same author):
   - **MoodyRain** — `..\MoodyRain`: rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released v1.0.2 on Nexus. Its `AGENTS.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). MoodyRain reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.

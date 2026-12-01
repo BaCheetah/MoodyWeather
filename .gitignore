@@ -9,3 +9,7 @@ venv/
 *.dds
 # extracted Warhorse game data (never commit)
 extract/
+
+# local, per machine (never commit)
+CLAUDE.local.md
+notes/

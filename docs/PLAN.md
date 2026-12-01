@@ -152,7 +152,7 @@ Ideas checked against the game data (2026-11-30): six suggestions, these two fir
 - **Indoor cloud rebuild** (`REBUILD_INDOORS`): after every blend a rebuild is pending; it runs once the player stands in an area labelled `interior` (`XGenAIModule.IsPointInAreaWithLabel(player:GetPos(), "interior")`, the call vanilla's `StashInventoryCollector.lua` uses). Replaces `REBUILD_NIGHT`. `mw_status` shows `indoors yes/no` and whether a rebuild is pending.
 - Simulation (2000 days): clear 9.5 %, fair 25.5 %, mist 7 %, cloudy 26 %, overcast 14 %, showers 9 %, brewing 2.6 %, storm 4 %, passing 1.5 %; 77 % of storms leave through `passing`; a storm every ~3.1 game days; 4.6 changes per day.
 - In-game checks (findings §11): ✅ (1) a storm ends in a dark sky while the rain fades over ~1 h ("wirkt richtig clean"); ✅ (2) `indoors yes` inside a house; ✅ (3) `indoors: clouds rebuilt`, the sky matches outside, and through windows/doors the sky cannot be seen at all. New: rain follows the cloud field overhead, so a rebuild can bring a storm's full rain at once.
-- Next from the same list: whole fog/grey days (done, 2.10); weather after sleeping (`OnSleeping` / `OnWake` exist in `WHGame.dll`, listener source to probe). Night quest profiles (`q_M01_M02_dreamy_moonlight`, `q_M12_Apolena_night`) are frozen looks with single-key sun curves: only a narrow night window, if at all. A light module (GI, sky light) would force cvars or replace `mission_mission0.xml`: not now.
+- Next from the same list: whole fog/grey days (done, 2.10); weather after sleeping (`OnSleeping` / `OnWake` exist in `WHGame.dll`, listener source to probe). Night quest profiles (`q_M01_M02_dreamy_moonlight`, `q_M12_Apolena_night`) are frozen looks with single-key sun curves: only a narrow night window, if at all. A light module (GI, sky light) would force cvars or replace `mission_mission0.xml`: not now (since planned as Phase 3 with a look-cvar whitelist).
 
 ### 2.10 Grey fog days: the inversion situation (0.5.0, in-game check passed)
 - New weather situation `inversion` (24–48 h, after a high with weight 1.5 next to warm 4 / high 1; afterwards warm 3 : high 1): calm cold air under fog or low grey cloud. Effects: fogday × 6, clear × 0.2, fair × 0.3, no storms or flash storms, holds × 1.3, night fog × 2.5, and on entry the next change comes within 1–3 h (`kick`).
@@ -170,7 +170,59 @@ Ideas checked against the game data (2026-11-30): six suggestions, these two fir
 - Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, CLAUDE.md §4), so no seasonal moods.
 - MoodyRain coupling (0.006 "wet tail" for puddles/haze) → Phase 3 together with post-rain haze.
 
-## Phase 3 — Atmosphere & clouds
+## Phase 3 — Atmosphere module (planned 2026-12-01)
+
+Rule (CLAUDE.md §3.2): no quality cvars, ever. Look cvars only from one switchable module (`mw_atmo off|on`), from an explicit whitelist. All curves and values are our own (no ERV values; the ERV extracts are uninstalled). Colour grading (LUTs) is not part of this module: separate project **MoodyLUT** (own repo).
+
+### Structure
+- Drizzle is a weather decision → lives in the **director** (`DRIZZLE` table, simulated by `weather_sim.py`).
+- Light is pure look → second Lua file in the same pak (`moodyweather_atmo.lua`). It reads the director state (`S.group`, `S.regime`, `S.backoff`, blend progress) only inside its tick, never at load (script order in the pak is not guaranteed).
+- One shared cvar helper:
+  - Reads each whitelisted cvar **once per game start** (on script load, kept in a global), not per save load: cvars survive a load, so re-reading would take our own value as the base.
+  - Targets are factors relative to that base; writes only on change; remembers the last written value.
+  - Foreign change (graphics menu, cutscene): ignored during a back-off; afterwards a value that differs from our last write for 3 ticks in a row becomes the new base (logged).
+  - On save load: the target is set at once (the loading screen hides it), no base → ramp.
+  - `mw_atmo off`: back to the base at once. Back-off: the weather part fades back to factor 1 over a few real minutes; the time-of-day night curve keeps running (it does not fight quest weather). Rain override → −1 at once.
+  - If another mod writes the same cvars (e.g. the global `ErvNights` exists), stay away from those cvars and log it.
+- Tick: 5 s (2 s only if steps become visible during a blend). No 1 s timer (CLAUDE.md §3.3).
+- Director has to export the blend: `S.blendFrom`, `S.blendStartAt`, `S.blendH` next to `S.blendEndsAt`. On an interrupted blend (fog roll, `mw_set`) the module lerps from its own current value to the new target.
+
+### Step 0 — Spikes (probe mod)
+Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
+- 0.1 Do written cvars survive a restart? Check `game.cfg`, `attributes.xml` / profile files after quitting with changed values (decides whether uninstalling is clean).
+- 0.2 What does the graphics menu reset? Change the GI / volumetric preset, read the whitelisted cvars.
+- 0.3 What do cutscenes change? Extend `mwp_watch` with a cvar list, log through a cutscene (`Cutscene.cfg` overrides).
+- 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)?
+- 0.5 Performance with `moodybench` A/B: troposphere fog (`e_svoTI_Troposphere_Active`), higher GI propagation. Anything measurable → quality cvar, off the whitelist.
+
+### Step 1 — Drizzle (director)
+- Extra state `drizzle` on `cloudy_*` and `summer_overcast` (A) only: `summer_overcast_B` / `_C` rain on their own (0.4 / 0.3), and the override replaces engine rain, so drizzle there would suppress real rain. Start only when engine rain ≈ 0.
+- Override 0.03–0.1, 0.3–0.5 h ramp in and out, lasts 0.5–2 h, never across a change into a drier group.
+- Mostly warm front (steady rain) and rear side (last drops), rarely high, never in back-off, lock or `mw_off`.
+- Our own drizzle does not count as rain for `lastRainAt`, `START_WET`, `REGIME_START_WET` (if 0.4a shows that `GetRainIntensity()` reports the override).
+- Safety: −1 on every `OnGameplayStarted`, at once on back-off, `mw_off`, `mw_lock`.
+- `weather_sim.py`: drizzle share and length per situation.
+- Test: a warm-front day: is the drizzle visible, does MoodyRain carry it, does it stop after a load?
+
+### Step 2 — Own nights
+- Own curves (not ERV's): darker, less saturated GI sky light at night, a little bounce boost around dusk/dawn. Made by screenshot series at fixed places and hours.
+- Coupled to the weather: clear night = the base curve; cloudy / rain = sky light × 0.7–0.8; fog night = a little more scattered light so the fog glows slightly.
+
+### Step 3 — Light per weather group (day)
+- One table per group: GI sky light, GI saturation, bounce (whitelisted cvars only), as factors relative to the base. Clear = more contrast and bounce, storm = flat and diffuse.
+- Blends with the profile blend, so partial blends follow the mixed state.
+- `e_svoTI_Saturation` only colours bounce light, not the whole image: check whether a rare "after the rain everything glows" moment (1–2 h after a shower when the sun comes out) is visible at all.
+- Test: `mwp_shot` series at the same places, with and without `mw_atmo`.
+
+### Step 4 — Troposphere fog by time of day (only if 0.5 is green)
+- Low layered fog in the morning, a thin veil in the evening; stronger under a high and on wet ground (same logic as the night fog roll). Adds to the mist profile, does not replace it.
+- The SVO troposphere is height/noise based, it does not know valleys: expect "low layer fog", not valley fog. No effect when SVO GI is off at low graphics settings.
+
+### Later, optional
+- Wind and gusts before thunderstorms (`e_Wind`, `e_WindBendingStrength`).
+- Rain angle in storms, only if MoodyRain handles it well.
+
+## Phase 4 — Clouds & haze
 - Post-rain haze (MoodyRain todo: not doable in SceneRain, look at HDRPostProcess).
 - MoodyRain coupling: use the 0.006 "wet tail" after showers (findings §6) for puddles/haze.
 - Own/edited TOD profiles via a level-data mod (186 variables per profile) — only if worth the whole-file override.

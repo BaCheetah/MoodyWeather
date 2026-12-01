@@ -3,7 +3,7 @@
 Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
 
 - Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/findings-phase0.md](docs/findings-phase0.md).
-- Game folder: `C:\Program Files (x86)\Steam\steamapps\common\KingdomComeDeliverance2` (Steam, game 1.5.x), below `<game>`.
+- Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
   - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus. Its `AGENTS.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
   - **MoodyClouds** (prototype, not a repo): `<game>\MoodyClouds_proto\` — adaptive-resolution cloud raymarching on top of BohemianSkies, plus the `Mods\moodybench` A/B frame-time logger. Becomes a repo only if the FPS gain is proven, and then on vanilla `Clouds.cfx`.
@@ -16,10 +16,10 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 - Code, comments, docs and log lines in English.
 - Log tag `[MoodyWeather]` (director) / `[MWProbe]` (probe) in `kcd.log`.
 
-## 3. Design principles (lessons from ERVWHDO)
+## 3. Design principles (lessons from ERVWHDO; nothing of it is reused)
 ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-example:
 1. **No -devmode, no helper-mod dependencies.** ERVWHDO switched weather via console Lua (`System.ExecuteCommand("#EnvironmentModule.BlendTimeOfDay(...)")`), which only works with `-devmode`, and needed a "ConsoleSilence" mod to hide its own console spam. MoodyWeather calls `EnvironmentModule.*` directly (proven to work, see findings).
-2. **Never force graphics cvars.** The user's `user.cfg` wins (ERVWHDO set cloud raymarch 256, VRAM budgets, GI values on every load).
+2. **Never touch quality cvars.** The user's `user.cfg` and graphics menu win (ERVWHDO set cloud raymarch 256, VRAM budgets, GI values on every load). Look cvars (GI sky light/saturation/bounce, rain override, troposphere fog) only from one switchable module (`mw_atmo off|on`), from an explicit whitelist, as factors relative to the value read at game start, written only on change, reset on off/back-off. Anything that costs frame time (cone lengths, step counts, resolutions) is a quality cvar.
 3. **No high-frequency timers.** Weather runs on game hours; polling at most every few real seconds (ERVWHDO re-applied a LUT every 16 ms for up to ~11 h).
 4. **Quest weather wins.** Quests set weather through Skald (`ChangeWeather`, `HoldWeatherProfileActive` re-applies every 6 h world time); the director must back off.
 5. **Patch tables, never replace whole vanilla files** (`<table>__moodyweather.xml` suffix). A level-data override (`Mods\<id>\Data\Levels\<level>\*.pak`) replaces the whole `mission_mission0.xml` and is a last resort.
@@ -49,11 +49,8 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
   ```powershell
   python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
   ```
-- `docs/` — plan and measured findings. `dist/` and `extract/` are git-ignored.
+- `docs/` — plan and measured findings. `dist/`, `extract/`, `notes/` and `CLAUDE.local.md` are git-ignored.
 
 ## 7. Local test setup
-- `<game>\user.cfg`: no intro video, cloud quality for BohemianSkies (`r_VolumetricCloudsRaymarchStepNum 96`, `r_VolumetricCloudsShadowResolution 64`, `r_FogShadows 1`, `r_VolumetricClouds 1`).
-- Engine paks registered in `Data\pak.cfg`: `engine\MoodyRain.pak`, `engine\shaders_bohemianskies.pak`. The live BohemianSkies pak is the Nexus release plus one local fix (`SC_MIN_SKY_LIGHT 1.5`: weathers with sky light 0, e.g. `foggy_storm`, left black cloud patches). The pak ships only 16-byte stub shader binaries, so the game compiles the cloud shaders into the user cache (`Saved Games\kingdomcome2\shaders\cache\d3d12`) — expected, not a broken install.
-- ~50 Vortex-managed mods in `Mods\` (Vortex deploys them; never edit those files).
-- ERVWHDO itself is gone. Three parts were re-made as local mods (not Vortex, no weather control): `ervvisuals` (world/vegetation/particle/moon assets), `ervhdrlut` (ERV grading baked into the vanilla `lut_01/02/03` colour charts, so it colours whatever profile the director picks), `ervnights` (Lua, tag `[ERVNights]`: e_svoTI GI curves over the time of day, 2 s poll, console `ervn_*`). When judging director screenshots, remember these change night brightness and colour grading.
-- Test saves: several saves right before heavy rain.
+- Machine-specific (game path, `user.cfg`, engine paks, installed mods, test saves): `CLAUDE.local.md`, git-ignored. Local notes and handoffs go into `notes/` (git-ignored), never into `docs/`.
+- ERV values and curves are not used anywhere in this repo. Own colour grading is the separate project **MoodyLUT**.

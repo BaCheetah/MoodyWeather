@@ -135,17 +135,19 @@ local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
 -- Drizzle: light rain under a grey sky that has no rain of its own, through the engine's rain
 -- override (wh_env_RainIntensityOverride, -1 = off; findings §12). Rolled once whenever one of
 -- `profiles` (rain probability 0) is applied, with `chance` by weather situation. Then: wait
--- `delay` h after the blend, ramp in from 0 to a peak in `level` over `rampIn` h (the engine has no
--- fade-in), hold `plateau` h, ramp down to `tail` over `rampOut` h, then -1 (the engine fades the
--- rest in seconds). Everything has to end before the next change; a shorter plateau than
--- `minPlateau` = no drizzle. An early change (front, fog roll, mw_set) ramps it down at once.
--- Values: the engine draws no rain at 0.01 or below (findings §17), sound from ~0.011, puddles at
--- 0.03 after a few minutes; MoodyRain sees p1.y = 8 x intensity.
+-- `delay` h after the blend, start at `floor` and ramp up to a peak in `level` over `rampIn` h (the
+-- engine has no fade-in), hold `plateau` h, ramp down to `floor` over `rampOut` h, then -1 (the
+-- engine fades the rest in seconds). Everything has to end before the next change; a shorter plateau
+-- than `minPlateau` = no drizzle. An early change (front, fog roll, mw_set) ramps it down at once.
+-- `floor` sits at the visible threshold: NPCs comment on rain as soon as the intensity is above 0,
+-- even where the engine draws no rain yet (0.01 and below, findings §17), so the override never
+-- stays in that invisible band. Sound from ~0.011, puddles at 0.03 after a few minutes; MoodyRain
+-- sees p1.y = 8 x intensity.
 local DRIZZLE = {
 	profiles = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast" },
 	chance = { high = 0.04, warm = 0.45, cold = 0.15, rear = 0.3, inversion = 0.1 },
 	level = { 0.015, 0.03 }, delay = { 0, 1 }, rampIn = { 0.3, 0.5 }, plateau = { 0.5, 2 },
-	rampOut = { 0.2, 0.3 }, tail = 0.003, minPlateau = 0.3,
+	rampOut = { 0.2, 0.3 }, floor = 0.012, minPlateau = 0.3,
 }
 local RAIN_CVAR = "wh_env_RainIntensityOverride"
 
@@ -380,7 +382,7 @@ local function dzEnd(now, why)
 		return
 	end
 	if now >= d.holdEnd then return end -- already ramping down
-	d.outFrom = S.dzLast or 0
+	d.outFrom = S.dzLast or DRIZZLE.floor
 	d.inEnd, d.holdEnd = now, now
 	d.outEnd = now + rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
 	log("%s  drizzle ramps down (%s), off %s", clock(now), why, clock(d.outEnd))
@@ -428,12 +430,12 @@ local function dzTick(now)
 		S.dz, S.dzLast = nil, nil
 		return
 	elseif now < d.inEnd then
-		v = d.peak * (now - d.startAt) / math.max(d.inEnd - d.startAt, 0.01)
+		v = DRIZZLE.floor + (d.peak - DRIZZLE.floor) * (now - d.startAt) / math.max(d.inEnd - d.startAt, 0.01)
 	elseif now < d.holdEnd then
 		v = d.peak
 	else
 		local from = d.outFrom or d.peak
-		v = from + (DRIZZLE.tail - from) * (now - d.holdEnd) / math.max(d.outEnd - d.holdEnd, 0.01)
+		v = from + (DRIZZLE.floor - from) * (now - d.holdEnd) / math.max(d.outEnd - d.holdEnd, 0.01)
 	end
 	if S.dzLast == nil and not d.started then
 		d.started = true

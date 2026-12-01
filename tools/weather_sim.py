@@ -289,9 +289,11 @@ def main():
     starts = {m['name']: 0 for m in moods}
     for s0 in storms:
         starts[mood_at(moods, s0)['name']] += 1
-    mist_mornings = sum(1 for d in range(a.days) if timeline[d * per_day + int(6.5 / STEP)] == 'mist')
+    mist_mornings = sum(1 for d in range(a.days) if timeline[d * per_day + int(4 / STEP)] == 'mist')
     late_mist = sum(1 for i in range(1, len(timeline))
-                    if timeline[i] == 'mist' and timeline[i - 1] != 'mist' and not hour_of(i * STEP) < 6)
+                    if timeline[i] == 'mist' and timeline[i - 1] != 'mist' and not hour_of(i * STEP) < 4)
+    mist_ends = [hour_of(i * STEP) for i in range(1, len(timeline))
+                 if timeline[i - 1] == 'mist' and timeline[i] != 'mist']
     longest = cur = 0
     for i in range(1, len(timeline)):
         cur = cur + 1 if timeline[i] == timeline[i - 1] else 0
@@ -304,7 +306,9 @@ def main():
     print('storms that pass through `passing`: %.0f%%' % (100.0 * passing / max(len(storms), 1)))
     fog_days = sum(1 for d in range(a.days) if sum(1 for g in timeline[d * per_day + int(8 / STEP):d * per_day + int(18 / STEP)] if g in ('fogday', 'mist')) >= int(8 / STEP))
     print('grey fog days (>= 8 h of fogday/mist between 08:00 and 18:00): one every %.1f game days' % (a.days / max(fog_days, 1)))
-    print('mornings with mist at 06:30: %.0f%%; mist starting after 06:00: %d' % (100.0 * mist_mornings / a.days, late_mist))
+    print('mornings with mist at 04:00: %.0f%%; mist starting after 04:00: %d' % (100.0 * mist_mornings / a.days, late_mist))
+    if mist_ends:
+        print('mist burn-off starts: earliest %.2f, latest %.2f (clock hours)' % (min(mist_ends), max(mist_ends)))
     print('longest unchanged group: %.1f h' % ((longest + 1) * STEP))
 
 

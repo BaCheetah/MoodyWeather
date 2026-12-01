@@ -28,12 +28,13 @@ local M = MoodyWeather
 -- `profiles`: vanilla profile name, weight, blend (vanilla BlendTime, game hours).
 -- `hold`: how long the group stays, game hours (min, max).
 -- `holdUntil`: instead of a duration, the group ends at a clock time (random between the two hours);
---   used for night fog that burns off by mid-morning.
+--   used for night fog: the burn-off starts at 04:30-05:00, so with the 1.5 h blend and the ~1 h
+--   the fog trails it, the mist visibly thins around 06:00 and is gone around 07:00.
 -- `regime`: the group is only chosen inside this weather situation (REGIMES).
 local GROUPS = {
 	{ id = "clear",    level = 1, hold = { 3, 6 },     profiles = { { "cloudless_sunny", 0.2, 1.5 }, { "cloudless_sunny_B", 0.4, 1.5 } } },
 	{ id = "fair",     level = 2, hold = { 3, 7 },     profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
-	{ id = "mist",     level = 2, hold = { 0.5, 1 },   holdUntil = { 8.5, 10.5 }, profiles = { { "foggy_drizzly_B", 0.85, 1.5 }, { "foggy_drizzly", 0.15, 1.5 } } },
+	{ id = "mist",     level = 2, hold = { 0.5, 1 },   holdUntil = { 4.5, 5 }, profiles = { { "foggy_drizzly_B", 0.85, 1.5 }, { "foggy_drizzly", 0.15, 1.5 } } },
 	{ id = "cloudy",   level = 3, hold = { 2, 5 },     profiles = { { "cloudy_no_rain", 0.5, 1.5 }, { "cloudy_no_rain_B", 0.6, 1.5 }, { "cloudy_no_rain_C", 0.2, 1 } } },
 	{ id = "overcast", level = 4, hold = { 2, 4 },     profiles = { { "summer_overcast", 0.2, 2 }, { "summer_overcast_B", 0.2, 2 }, { "summer_overcast_C", 0.1, 2 } } },
 	{ id = "showers",  level = 5, hold = { 1.5, 3.5 }, profiles = { { "cloudy_frequent_showers", 0.5, 1.5 }, { "cloudy_frequent_showers_B", 0.5, 1.5 } } },
@@ -81,7 +82,8 @@ local MAX_HOLD_H = 6            -- no hold (after the mood factor) is longer tha
 -- Night fog: once per night, at a random clock time in `at`, the weather may turn to mist,
 -- even in the middle of a hold (radiation fog forms on clear, calm nights). `chance` by the
 -- current group; `unknown` = after a load, only if it is dry. Mist burns off at its holdUntil.
-local NIGHT_FOG = { at = { 2, 4.5 }, chance = { clear = 0.75, fair = 0.5, cloudy = 0.2, unknown = 0.3 } }
+-- The roll comes early enough that the mist is fully in before its burn-off at holdUntil.
+local NIGHT_FOG = { at = { 1, 3 }, chance = { clear = 0.75, fair = 0.5, cloudy = 0.2, unknown = 0.3 } }
 
 -- Flash storm: a rare afternoon squall. When a change happens inside the window from one of the
 -- `from` groups, with `chance` the director runs these steps instead of the chain:

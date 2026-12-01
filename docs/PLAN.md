@@ -197,7 +197,8 @@ Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 
 ### Step 1 — Drizzle (director)
 - Extra state `drizzle` on `cloudy_*` and `summer_overcast` (A) only: `summer_overcast_B` / `_C` rain on their own (0.4 / 0.3), and the override replaces engine rain, so drizzle there would suppress real rain. Start only when engine rain ≈ 0.
-- Override 0.01–0.03 (findings §12: drops and sound from ~0.01–0.02, puddles at 0.1), ramp in from 0 over 0.3–0.5 h (the engine has no fade-in), out by setting -1 (the engine fades out by itself in ~45 real s), lasts 0.5–2 h, never across a change into a drier group.
+- Override 0.01–0.03 (findings §12: drops from ~0.008, sound from ~0.011 and already big drops, no real drizzle sound; puddles at 0.03 after ~2 real min). Ramp in from 0 over 0.3–0.5 h (the engine has no fade-in; 0.5 h looked right in game), ramp down over 0.2–0.3 h to ~0.003 before setting -1 (from low values -1 ends the visible rain within ~10 s), lasts 0.5–2 h, never across a change into a drier group.
+- MoodyRain may need a look at the drizzle end (very low intensity); check once the director drives it.
 - Mostly warm front (steady rain) and rear side (last drops), rarely high, never in back-off, lock or `mw_off`.
 - Our own drizzle does not count as rain for `lastRainAt`, `START_WET`, `REGIME_START_WET` (if 0.4a shows that `GetRainIntensity()` reports the override).
 - Safety: −1 on every `OnGameplayStarted`, at once on back-off, `mw_off`, `mw_lock`.

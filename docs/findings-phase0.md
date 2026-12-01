@@ -163,5 +163,13 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
   - **Decay after `off` (-1)**: no cut. `GetRainIntensity` falls smoothly by ~0.6× per 5 real s (0.35 → 0.21 → 0.13 → 0.078 → 0.047 → 0.028 → 0.017 → 0.010 → 0.006), ~45 real s to near 0. Switching the override off ends rain like a natural shower end.
   - Before the run the save rained a little (0.125 under the `rear` situation); `mwp_set semicloudy_clear 0 1 1` dried it to 0.000 within 5 s.
 - **0.1 (persistence) ✅**: after quitting with 0.06 set, the next start reads `wh_env_RainIntensityOverride = -1`. Not saved; an uninstall leaves nothing behind.
-- Consequence for drizzle (Phase 3 step 1): useful band ≈ 0.01–0.03 (drops + sound, no heavy rain); 0.1 already makes puddles. Onset is a step (no engine fade-in), so a ramp from 0 over the first minutes is needed; the end can simply be -1 (engine fade-out).
-- Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`. Also: does a slow ramp (`mwp_rain 0.03 30`) make the onset soft?
+- Consequence for drizzle (Phase 3 step 1): useful band ≈ 0.01–0.03 (drops + sound, no heavy rain); 0.1 already makes puddles. Onset is a step (no engine fade-in), so a ramp from 0 over the first minutes is needed. At the end -1 fades out by itself, but from low values within ~10 s (third run): ramp down as well.
+- **Third run: slow ramp** (`mwp_rain 0.03 30`, day 53 07:21–08:66 after two aborted starts; user timestamps = real time since the command). The ramp is linear 0 → 0.03 over ~2 real min, then 0.03 held for ~3.8 min, then `off`:
+  - 0:40 (≈0.008): first rain, looked good; MoodyRain may need its own tuning for this low end.
+  - 0:54 (≈0.011): first sound. There is no real drizzle sound: the first sound is already big single drops.
+  - Both grow slowly with the ramp; 1:55 (≈0.03, ramp end): first puddle seen.
+  - 2:18 and 3:32: clear boosts in the rain sound although the override stayed at 0.03 → the sound has its own build-up (or reacts to wetness), not only to the intensity.
+  - The rain holds steady at 0.03.
+  - 5:56 `off`: the visible rain is gone almost at once (0.030 → 0.011 → 0.004 → 0.001 in 5 s steps; from 0.03 the fade is much faster than from 0.35). Dripping sounds (as at the start) until 6:33, then the rain sound fades out until 6:46.
+  → **A ramp makes the onset soft and believable**; 0.03 is "light rain", not drizzle, mostly because of the sound. The visual end is abrupt from low values: a soft end needs a ramp down too (not just -1). The sound tail after `off` (~50 s) is natural.
+- Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`.

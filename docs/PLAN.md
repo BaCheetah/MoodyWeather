@@ -199,7 +199,7 @@ Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - 0.5 Performance with `moodybench` A/B: troposphere fog (`e_svoTI_Troposphere_Active`), higher GI propagation. Anything measurable → quality cvar, off the whitelist.
 
 ### Step 1 — Drizzle (director)
-Built (0.6.0, in-game test pending): `DRIZZLE` table in the director, `mw_drizzle on|off|now`, drizzle in `weather_sim.py`.
+Built (0.6.0, first in-game test passed, findings §16; still open: natural drizzle in normal play, a load during drizzle): `DRIZZLE` table in the director, `mw_drizzle on|off|now`, drizzle in `weather_sim.py`.
 - Chances per eligible change: high 0.04, warm 0.45, cold 0.15, rear 0.3, inversion 0.1. Simulation (2000 days): drizzle 2.1 % of game time, one every ~3.5 game days, median 1.7 h; warm front 4.8 %, rear 3.7 %, high 0.6 % of their time.
 - Ownership: every write first reads the cvar; a value that is not our last write = the game's → drizzle lets go (findings §15). Back-off, `mw_off`, `mw_lock`, a load: -1 only if the value is still ours.
 - Early change (front kick, fog roll, `mw_set`): the running drizzle ramps down over 0.2–0.3 h; no new drizzle is planned while one is still ending.

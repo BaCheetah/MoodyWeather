@@ -203,3 +203,9 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - **Cutscene** (wake-up in bed, skipped, then a story dialogue clicked through): the log shows `Loading config file 'Config/CVarOverrides/Cutscene.cfg'` at day 50 08:30; world time paused for ~25 real s (the director's new short-pause rule logged "schedule kept"). No look cvar and no quality cvar changed; only `sys_MaxFPS` (the user's own limit is 240; `Cutscene.cfg` asks for 30 at spec 3 but the value read was 240).
 - No look cvar (GI, troposphere, wind) changed in any of these. Cutscenes do not reset the atmosphere module's values.
 - Open: a cutscene with a weather change (`ChangeWeather`) during a short pause would now keep the director's schedule; the director re-applies its profile within the hour. `sys_MaxFPS` changes are a possible extra "cutscene" signal but depend on the user's limit; not used yet.
+
+## 16. Drizzle in the director, first test (0.6.0, day 53 07:12–09:22, situation `rear`; user timestamps = real time since `mw_drizzle now`)
+- `mw_set cloudy_no_rain_B 0`, then `mw_drizzle now` at 07:19: planned peak 0.027, 2.1 h in total; `drizzle starts` at 07:20.
+- 0:51 real: rain visible (the ramp reaches ~0.008, the visible threshold from §12, after about a third of its 0.3–0.5 h).
+- 09:06 `mw_set summer_overcast_B` while it drizzled: `drizzle ramps down (weather change)`, off at 09:22; `drizzle ended` at 09:22. User: rain over at ~8:02 real, right after the ramp-down. The soft end works; the override was released before the rainy profile had blended in, so replace vs. add (spike 0.4 c/d) was not visible here.
+- Whole run as designed: one log line per step, no errors, no foreign-override hand-off.

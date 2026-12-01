@@ -186,3 +186,20 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - Side effect for the test setup: changing volumetric effects in the menu set `r_VolumetricClouds` 1 → 2, overriding `user.cfg` until the next start.
 - Base values on this install: `e_svoTI_SkyColorMultiplier` = **-0.8001** (negative; the sign probably selects a mode, e.g. sky colour from the TOD profile; a plain factor would flip it, so its meaning needs a check before it goes on the whitelist), the other seven = 1. `e_svoTI_Active` 1, `e_svoTI_IntegrationMode` 1, `e_svoTI_PointLightsMultiplier` 1, `e_svoTI_Troposphere_Active` 0, `e_svoTI_Troposphere_Density` 1, `e_svoTI_Troposphere_Ground_Height` 0, `e_Wind` 1. `e_svoTI_DiffuseBias` and `e_svoTI_SkyLightBottomMultiplier` do not exist here.
 - `mwp_look reset` wrote all bases back (read-back ok).
+
+## 14. Spike 0.6: the sign of `e_svoTI_SkyColorMultiplier` (day 49 19:01, outdoors in a village, evening, `mwp_look series e_svoTI_SkyColorMultiplier -0.4 -1.6 0 0.8`)
+- Five screenshots, 8 real s apart (exposure has a few seconds to adapt). User: "the light changed very strongly".
+  - -0.8 (default): normal evening light on the timber walls.
+  - -0.4: houses and ground clearly darker.
+  - -1.6: clearly brighter, walls near white.
+  - 0: **no ambient light at all**: buildings and ground black silhouettes, the sky blows out.
+  - +0.8: looks about like -0.8.
+- → **The magnitude is the sky-light strength** (0 = none, 2× = much brighter); the sign changes little or nothing visible (likely a mode bit, e.g. how the sky colour is taken). The atmosphere module scales the magnitude and keeps the sign: `value = base × factor` with base -0.8 stays negative, so a factor relative to the read base already does this. It is the strongest look lever found so far: factors should stay close to 1 (≈ 0.7–1.3), changed slowly.
+- The scene ran while world time was paused (a quest scene right after loading); that does not matter for the light check.
+
+## 15. Spike 0.3: what cutscenes, sleep and quest scenes change (`mwp_look watch`, day 49 19:00 → day 50 08:31)
+- **A quest scene writes the rain override**: right after loading (world time paused, scene start) `wh_env_RainIntensityOverride` went -1 → 0 → -1 within one 2 s tick pair. Game scripts use this cvar too. → The atmosphere module must treat a foreign value of the override as quest-owned: never write it during a back-off and only restore -1 if the value is still our own last write.
+- **Sleep**: `sys_MaxFPS` 240 → 120 when sleeping started (time ratio 15 → 108), back to 240 at the wake-up cutscene.
+- **Cutscene** (wake-up in bed, skipped, then a story dialogue clicked through): the log shows `Loading config file 'Config/CVarOverrides/Cutscene.cfg'` at day 50 08:30; world time paused for ~25 real s (the director's new short-pause rule logged "schedule kept"). No look cvar and no quality cvar changed; only `sys_MaxFPS` (the user's own limit is 240; `Cutscene.cfg` asks for 30 at spec 3 but the value read was 240).
+- No look cvar (GI, troposphere, wind) changed in any of these. Cutscenes do not reset the atmosphere module's values.
+- Open: a cutscene with a weather change (`ChangeWeather`) during a short pause would now keep the director's schedule; the director re-applies its profile within the hour. `sys_MaxFPS` changes are a possible extra "cutscene" signal but depend on the user's limit; not used yet.

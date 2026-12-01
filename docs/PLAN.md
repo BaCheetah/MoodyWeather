@@ -184,15 +184,17 @@ Rule (CLAUDE.md §3.2): no quality cvars, ever. Look cvars only from one switcha
   - On save load: the target is set at once (the loading screen hides it), no base → ramp.
   - `mw_atmo off`: back to the base at once. Back-off: the weather part fades back to factor 1 over a few real minutes; the time-of-day night curve keeps running (it does not fight quest weather). Rain override → −1 at once.
   - If another mod writes the same cvars (e.g. the global `ErvNights` exists), stay away from those cvars and log it.
+  - The game writes `wh_env_RainIntensityOverride` itself in quest scenes (findings §15): any value that is not our last write is quest-owned; we never write during a back-off and restore -1 only if the value is still ours.
 - Tick: 5 s (2 s only if steps become visible during a blend). No 1 s timer (CLAUDE.md §3.3).
 - Director has to export the blend: `S.blendFrom`, `S.blendStartAt`, `S.blendH` next to `S.blendEndsAt`. On an interrupted blend (fog roll, `mw_set`) the module lerps from its own current value to the new target.
 
 ### Step 0 — Spikes (probe mod)
-Status: 0.1 ✅ (not saved), 0.4 a/b ✅ + ramp test (findings §12), 0.4 c/d moved into the step-1 test. 0.2 ✅ (findings §13). Next: 0.3, 0.5 before step 2; also check what the negative `e_svoTI_SkyColorMultiplier` (-0.8) means before it goes on the whitelist.
+Status: 0.1 ✅ (not saved), 0.4 a/b ✅ + ramp test (findings §12), 0.4 c/d moved into the step-1 test. 0.2 ✅ (findings §13), 0.3 ✅ (§15: quest scenes write the rain override themselves), 0.6 ✅ (§14: magnitude = sky-light strength, keep the sign). Next: 0.5 (performance) before step 2.
 Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - 0.1 Do written cvars survive a restart? Check `game.cfg`, `attributes.xml` / profile files after quitting with changed values (decides whether uninstalling is clean).
 - 0.2 What does the graphics menu reset? Change the GI / volumetric preset, read the whitelisted cvars. ✅ (findings §13): the presets only list quality cvars, and in game no menu change reset any look cvar. Tool: `mwp_look`. Run: `mwp_look mark`, change overall preset, GI and volumetric quality in the menu (apply each), `mwp_look diff` after each; at the end `mwp_look reset`.
-- 0.3 What do cutscenes change? Extend `mwp_watch` with a cvar list, log through a cutscene (`Cutscene.cfg` overrides).
+- 0.3 What do cutscenes change? Extend `mwp_watch` with a cvar list, log through a cutscene (`Cutscene.cfg` overrides). Tool: `mwp_look watch` (changes of look, quality and `Cutscene.cfg` cvars every 2 s). Run: start the watch, play a story stretch with a cutscene or a dialogue, compare.
+- 0.6 Meaning of the negative `e_svoTI_SkyColorMultiplier` (-0.8 by default): `mwp_look series e_svoTI_SkyColorMultiplier -0.4 -1.6 0 0.8` outdoors at day, screenshots per value.
 - 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)? Tool: `mwp_rain` (probe). Run: `mw_off`, a dry profile, `mwp_rain steps` (0.005 → 0.35, screenshot per step) for a–b; `mwp_rain 0.05` then `mwp_set summer_overcast_B 600 0 0` for c–d; quit with the override still set for 0.1.
 - 0.5 Performance with `moodybench` A/B: troposphere fog (`e_svoTI_Troposphere_Active`), higher GI propagation. Anything measurable → quality cvar, off the whitelist.
 

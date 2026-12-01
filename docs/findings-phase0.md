@@ -173,3 +173,16 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
   - 5:56 `off`: the visible rain is gone almost at once (0.030 → 0.011 → 0.004 → 0.001 in 5 s steps; from 0.03 the fade is much faster than from 0.35). Dripping sounds (as at the start) until 6:33, then the rain sound fades out until 6:46.
   → **A ramp makes the onset soft and believable**; 0.03 is "light rain", not drizzle, mostly because of the sound. The visual end is abrupt from low values: a soft end needs a ramp down too (not just -1). The sound tail after `off` (~50 s) is natural.
 - Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`.
+
+## 13. Spike 0.2, static part: what the graphics presets set (`Engine.pak` → `Config/CVarGroups/sys_spec_*.cfg`)
+- `sys_spec_GlobalIllumination` sets only `e_svoTI_Reflect_Vox_Max`, `e_svoTI_LowSpecMode`, `e_svoTI_ConeMaxLength`, `e_svoTI_DiffuseConeWidth`, `e_svoTI_RsmConeMaxLength`, `e_svoTI_NumStreamingThreads`, `e_svoTI_NumberOfBounces`, `e_svoVoxelPoolResolution` (all quality).
+- `sys_spec_VolumetricEffects` sets only `r_volumetricClouds`, `r_VolumetricFogTexDepth`, `r_VolumetricFogSample`, `r_volumetricfogtexscale`, `r_VolumetricFogShadow` (all quality).
+- No group or `CVarOverrides/*.cfg` (incl. `Cutscene.cfg`, the level files) sets a look cvar (`e_svoTI_SkyColorMultiplier`, `_Saturation`, `_DiffuseAmplifier`, troposphere, wind). `Cutscene.cfg` only sets `sys_MaxFPS 30` and shadow/cloth/animation budgets; the level overrides are all commented out.
+- Expected: a menu change does not reset our look cvars. To confirm in game (the menu may re-run more than the groups): `mwp_look mark` / `diff`.
+
+### 13b. Spike 0.2 in game ✅ (`mwp_look`, one session)
+- `mwp_look mark` wrote all 8 look cvars from mod Lua without devmode (read-back = value): `e_svoTI_SkyColorMultiplier`, `_Saturation`, `_DiffuseAmplifier`, `_SpecularAmplifier`, `_InjectionMultiplier`, `_PropagationBooster`, `_Troposphere_Brightness`, `e_WindBendingStrength`.
+- Three menu changes, `mwp_look diff` after each: GI quality 5 → 4, volumetric effects 5 → 4, overall preset → High (`sys_spec 3`, all groups 3). The quality cvars changed as the group files say (e.g. `e_svoTI_Reflect_Vox_Max` 500 → 300, `e_svoTI_NumberOfBounces` 2 → 1, `r_VolumetricFogTexDepth` 64 → 48). **All 8 look cvars kept their mark every time (8 kept, 0 reset).** → The atmosphere module does not have to re-apply after a menu change; the "foreign change" rule in the plan stays only as a safety net.
+- Side effect for the test setup: changing volumetric effects in the menu set `r_VolumetricClouds` 1 → 2, overriding `user.cfg` until the next start.
+- Base values on this install: `e_svoTI_SkyColorMultiplier` = **-0.8001** (negative; the sign probably selects a mode, e.g. sky colour from the TOD profile; a plain factor would flip it, so its meaning needs a check before it goes on the whitelist), the other seven = 1. `e_svoTI_Active` 1, `e_svoTI_IntegrationMode` 1, `e_svoTI_PointLightsMultiplier` 1, `e_svoTI_Troposphere_Active` 0, `e_svoTI_Troposphere_Density` 1, `e_svoTI_Troposphere_Ground_Height` 0, `e_Wind` 1. `e_svoTI_DiffuseBias` and `e_svoTI_SkyLightBottomMultiplier` do not exist here.
+- `mwp_look reset` wrote all bases back (read-back ok).

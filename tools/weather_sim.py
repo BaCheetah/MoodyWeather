@@ -189,7 +189,10 @@ class Director:
         self.apply(now, to, name, self.far_blend(name, self.group, to))
 
     def fog(self, now):
+        due = self.fog_roll
         self.fog_roll = self.next_fog_roll(now)
+        if self.fog_roll - due < 12:      # next night, not later the same night
+            self.fog_roll += 24
         if self.group == 'mist':
             return
         wet = self.last_rain is not None and now - self.last_rain <= self.t['WET_GROUND_H']

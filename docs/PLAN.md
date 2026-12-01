@@ -161,6 +161,11 @@ Ideas checked against the game data (2026-11-30): six suggestions, these two fir
 - In-game check (day 51 11:28–15:00, screenshots): `q_M48_foggy_no_rain` at noon reads as a grey fog day, not too dark (user: "sieht gut aus"); `mw_regime inversion` logs the switch; 14:23 fogday → `summer_overcast_B`. The entry `kick` had cut the running fog hold short (17:28 → 14:23), so it is now skipped when the current group already belongs to the new situation. Open: a morning mist that stays on an inversion day.
 - Original checks: (1) `mw_set q_M48_foggy_no_rain` at noon and in the evening: does the dim sun read as a grey fog day or as too dark? (2) `mw_regime inversion`: within 1–3 h a change towards fog, the log names the situation; (3) a morning mist inside an inversion stays instead of burning off.
 
+### 2.11 Fix: one night fog roll per night (0.5.1, built, not installed yet)
+- AFK run (day 51 23:02 → day 52 09:14): the night fog roll fired three times in one night (02:46, 02:51, 03:26). The next roll was drawn as a random time "today" and could land later in the same night. Now the next roll is at least 12 h after the last one (director and `weather_sim.py`).
+- The bug had inflated mist in the simulation too (mist on 28 % of mornings; 14 % without it), so the chances were raised to clear 0.75, fair 0.5, cloudy 0.2, unknown 0.3 → mist on 31 % of mornings, grey fog days every ~17.5 game days, storms every ~3.4 game days.
+- Otherwise the run looked right (user: "tutti"): cloudy at night, mist at 03:26 under a high, burn-off into fair at 09:14.
+
 ### Decided against / later
 - Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.
 - MoodyRain coupling (0.006 "wet tail" for puddles/haze) → Phase 3 together with post-rain haze.

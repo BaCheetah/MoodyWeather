@@ -81,7 +81,7 @@ local MAX_HOLD_H = 6            -- no hold (after the mood factor) is longer tha
 -- Night fog: once per night, at a random clock time in `at`, the weather may turn to mist,
 -- even in the middle of a hold (radiation fog forms on clear, calm nights). `chance` by the
 -- current group; `unknown` = after a load, only if it is dry. Mist burns off at its holdUntil.
-local NIGHT_FOG = { at = { 2, 4.5 }, chance = { clear = 0.4, fair = 0.25, cloudy = 0.1, unknown = 0.15 } }
+local NIGHT_FOG = { at = { 2, 4.5 }, chance = { clear = 0.75, fair = 0.5, cloudy = 0.2, unknown = 0.3 } }
 
 -- Flash storm: a rare afternoon squall. When a change happens inside the window from one of the
 -- `from` groups, with `chance` the director runs these steps instead of the chain:
@@ -399,7 +399,9 @@ end
 -- Once per night: maybe turn to mist. Missed rolls (load, time jump) are skipped, never late.
 local function fogRoll(now)
 	local due = S.fogRollAt
+	-- next night, not later the same night: the random time can land after `now` again
 	S.fogRollAt = nextFogRoll(now)
+	if S.fogRollAt - due < 12 then S.fogRollAt = S.fogRollAt + 24 end
 	if now - due > 0.5 or S.locked or S.backoff then return end
 	local fromGroup = S.profile and S.group
 	if fromGroup == "mist" or (not fromGroup and rain() > WET_RAIN) then return end

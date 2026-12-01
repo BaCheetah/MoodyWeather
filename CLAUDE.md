@@ -1,1 +1,58 @@
-@AGENTS.md
+# MoodyWeather
+
+Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
+
+- Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/findings-phase0.md](docs/findings-phase0.md).
+- Game folder: `C:\Program Files (x86)\Steam\steamapps\common\KingdomComeDeliverance2` (Steam, game 1.5.x), below `<game>`.
+- Sister projects:
+  - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus. Its `AGENTS.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
+  - **MoodyClouds** (prototype, not a repo): `<game>\MoodyClouds_proto\` — adaptive-resolution cloud raymarching on top of BohemianSkies, plus the `Mods\moodybench` A/B frame-time logger. Becomes a repo only if the FPS gain is proven, and then on vanilla `Clouds.cfx`.
+
+## 1. Copyright
+- **Never commit Warhorse game files or extracts** (`mission_mission0.xml`, tables, scripts, `.cfx`, `.dds`, paks). Extracts for analysis go into `extract/` (git-ignored). Profile names, numbers and API names may be quoted in docs as facts.
+- Third-party mods (ERVWHDO, BohemianSkies, ...) are never committed or redistributed; ideas may be reimplemented from scratch.
+
+## 2. Code style
+- Code, comments, docs and log lines in English.
+- Log tag `[MoodyWeather]` (director) / `[MWProbe]` (probe) in `kcd.log`.
+
+## 3. Design principles (lessons from ERVWHDO)
+ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-example:
+1. **No -devmode, no helper-mod dependencies.** ERVWHDO switched weather via console Lua (`System.ExecuteCommand("#EnvironmentModule.BlendTimeOfDay(...)")`), which only works with `-devmode`, and needed a "ConsoleSilence" mod to hide its own console spam. MoodyWeather calls `EnvironmentModule.*` directly (proven to work, see findings).
+2. **Never force graphics cvars.** The user's `user.cfg` wins (ERVWHDO set cloud raymarch 256, VRAM budgets, GI values on every load).
+3. **No high-frequency timers.** Weather runs on game hours; polling at most every few real seconds (ERVWHDO re-applied a LUT every 16 ms for up to ~11 h).
+4. **Quest weather wins.** Quests set weather through Skald (`ChangeWeather`, `HoldWeatherProfileActive` re-applies every 6 h world time); the director must back off.
+5. **Patch tables, never replace whole vanilla files** (`<table>__moodyweather.xml` suffix). A level-data override (`Mods\<id>\Data\Levels\<level>\*.pak`) replaces the whole `mission_mission0.xml` and is a last resort.
+6. **Small, toggleable modules** with clear logs.
+
+## 4. How the game's weather works (short; details in findings)
+- 32 TOD profiles per level in `Data\Levels\<level>\level.pak` → `mission_mission0.xml` (`<Profile Name Priority BlendTime HoldTime ColorGradingLut>` + 186 spline variables: clouds, fog, volumetric fog, sun, sky, LUT, "Rain probability", wind, exposure...). Identical in all three levels (kutnohorsko, trosecko, klaster). Name list also in `Data\Tables.pak` → `Libs/Tables/time_of_day_profile.xml`.
+- Vanilla re-rolls a weighted-random profile every `wh_env_RandomPresetDelay` game hours (= 4). `wh_env_WeatherUpdateEnabled` (= 1) gates the weather system. Profiles with `Priority = 0` (all `q_*`, `foggy_drizzly_B`, `*_no_rain`) are never picked by vanilla.
+- Lua API (`EnvironmentModule`, exactly 6 functions): `BlendTimeOfDay(ProfileName, BlendDuration, Force)`, `RebuildClouds()`, `ForceImmediateWeatherUpdate()`, `GetRainIntensity()`, `MakeHole`, `CoverHole`. **No getter for the active profile.**
+- `Calendar`: `GetWorldDay`, `GetWorldHourOfDay`, `GetWorldTime`, `GetGameTime`, `GetWorldTimeRatio`, `SetWorldTime`, `SetWorldTimeRatio`, `IsNightTimeOfDay`, `IsWorldTimePaused`, `SetFakeTimeOfDay`, `UnfakeTimeOfDay`, `IsFakedTimeOfDay`, `GetWorldDayOfWeek`. No month/season getter.
+
+## 5. KCD2 Lua mod mechanics
+- A mod = `Mods\<modid>\mod.manifest` + `Mods\<modid>\Data\<name>.pak` (zip, root `data\`). Lua in `Scripts/Mods/*.lua` inside the pak runs at game start, **without -devmode**. Mod ids go into `Mods\mod_order.txt` (one per line).
+- The game locks mod paks while running: rebuild/install only with the game closed.
+- Console commands: `System.AddCCommand(name, "<lua code>", help)`.
+  - With `%1 .. %n` placeholders the command **refuses to run** ("Not enough arguments") unless every argument is given → use `'%line'` for optional arguments.
+  - `%line` arrives **wrapped in double quotes** (`"foggy_storm 1"`): strip `"` before splitting.
+- Logging: `System.LogAlways(...)` → `<game>\kcd.log` (flushed live, readable while the game runs). Timers: `Script.SetTimer(ms, fn)` / `Script.KillTimer(id)` (real time). `os.date` is not available.
+- Lua DB (`Bin\Win64MasterMasterSteamPGO\kcd2db.asi`, kcd2db v0.1.12) is installed locally; using it would be an optional dependency.
+- No local Lua interpreter: Lua syntax is only checked in game (look for the `loaded:` log line of each mod).
+
+## 6. Repo layout & build
+- `src/director/` — **MoodyWeather** director (`moodyweather.lua`): weather chain over profile groups, steered by hidden weather situations (REGIMES: high, warm front, cold front, rear side, inversion with grey fog days) and time-of-day moods (MOODS), plus a night fog roll, flash storms and passing storms (`passing` after `storm`), a cloud rebuild once the player is indoors (`REBUILD_INDOORS`), hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_regime`, `mw_lock`, `mw_off`, `mw_on`.
+- `src/probe/` — **MoodyWeatherProbe** (dev tool): `mwp_dump` (API + weather cvars), `mwp_set <profile> [blend=0] [force=1] [rebuild=1]`, `mwp_watch [sec]` (game time, rain intensity, clock state; 0 = off), `mwp_cvar <name> [value]`, `mwp_hold <profile> [every_h=1] [blend=3600]`, `mwp_partial <A> <B> <C> [at] [blend_h] [blendC_h]` (partial blend spike), `mwp_shot [test|<game_min>|method|partial]` (screenshots via `r_GetScreenShot 1` into `Saved Games\kingdomcome2\screenshots\screenshot_YYMMDD_HHMMSS.jpg`, 2560×1440; an open console is captured too). Downscale with ffmpeg (`-vf scale=800:-1`) before reading.
+- `tools/weather_sim.py` — simulates the director over ~2000 game days from the Lua tuning tables (GROUPS, NEXT, MOODS). Run after every tuning change.
+- `tools/build_mod.py <director|probe>` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs:
+  ```powershell
+  python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
+  ```
+- `docs/` — plan and measured findings. `dist/` and `extract/` are git-ignored.
+
+## 7. Local test setup
+- `<game>\user.cfg`: no intro video, cloud quality for BohemianSkies (`r_VolumetricCloudsRaymarchStepNum 96`, `r_VolumetricCloudsShadowResolution 64`, `r_FogShadows 1`, `r_VolumetricClouds 1`).
+- Engine paks registered in `Data\pak.cfg`: `engine\MoodyRain.pak`, `engine\shaders_bohemianskies.pak`. The live BohemianSkies pak is the Nexus release plus one local fix (`SC_MIN_SKY_LIGHT 1.5`: weathers with sky light 0, e.g. `foggy_storm`, left black cloud patches). The pak ships only 16-byte stub shader binaries, so the game compiles the cloud shaders into the user cache (`Saved Games\kingdomcome2\shaders\cache\d3d12`) — expected, not a broken install.
+- ~50 Vortex-managed mods in `Mods\` (Vortex deploys them; never edit those files).
+- Test saves: several saves right before heavy rain.

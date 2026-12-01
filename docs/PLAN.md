@@ -10,7 +10,7 @@ An atmosphere suite for KCD2 where every module stands alone and has one job:
 | **MoodyClouds** | shader | prototype, only if the benchmark proves an FPS gain |
 | **Atmosphere** (post-rain haze, fog by time of day, nights) | shader / Lua | later |
 
-Rules: see `AGENTS.md` section 3 (no devmode, never force cvars, no high-frequency timers, quest weather wins, patch instead of replace, small toggleable modules).
+Rules: see `CLAUDE.md` section 3 (no devmode, never force cvars, no high-frequency timers, quest weather wins, patch instead of replace, small toggleable modules).
 
 ## Phase 0 — Spikes (done)
 - [x] Direct `EnvironmentModule.BlendTimeOfDay` from mod Lua without devmode → **works, instant** (findings §1)
@@ -167,7 +167,7 @@ Ideas checked against the game data (2026-11-30): six suggestions, these two fir
 - Otherwise the run looked right (user: "tutti"): cloudy at night, mist at 03:26 under a high, burn-off into fair at 09:14.
 
 ### Decided against / later
-- Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, AGENTS.md §4), so no seasonal moods.
+- Seasons: KCD2 has no season system in the calendar API (`Calendar` has no month/season getter, CLAUDE.md §4), so no seasonal moods.
 - MoodyRain coupling (0.006 "wet tail" for puddles/haze) → Phase 3 together with post-rain haze.
 
 ## Phase 3 — Atmosphere & clouds

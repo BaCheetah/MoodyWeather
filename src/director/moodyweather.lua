@@ -139,11 +139,12 @@ local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
 -- fade-in), hold `plateau` h, ramp down to `tail` over `rampOut` h, then -1 (the engine fades the
 -- rest in seconds). Everything has to end before the next change; a shorter plateau than
 -- `minPlateau` = no drizzle. An early change (front, fog roll, mw_set) ramps it down at once.
--- Values: drops from ~0.008, sound from ~0.011, puddles at 0.03 after a few minutes.
+-- Values: the engine draws no rain at 0.01 or below (findings §17), sound from ~0.011, puddles at
+-- 0.03 after a few minutes; MoodyRain sees p1.y = 8 x intensity.
 local DRIZZLE = {
 	profiles = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast" },
 	chance = { high = 0.04, warm = 0.45, cold = 0.15, rear = 0.3, inversion = 0.1 },
-	level = { 0.01, 0.03 }, delay = { 0, 1 }, rampIn = { 0.3, 0.5 }, plateau = { 0.5, 2 },
+	level = { 0.015, 0.03 }, delay = { 0, 1 }, rampIn = { 0.3, 0.5 }, plateau = { 0.5, 2 },
 	rampOut = { 0.2, 0.3 }, tail = 0.003, minPlateau = 0.3,
 }
 local RAIN_CVAR = "wh_env_RainIntensityOverride"

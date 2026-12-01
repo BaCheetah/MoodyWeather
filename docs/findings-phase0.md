@@ -209,3 +209,22 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - 0:51 real: rain visible (the ramp reaches ~0.008, the visible threshold from §12, after about a third of its 0.3–0.5 h).
 - 09:06 `mw_set summer_overcast_B` while it drizzled: `drizzle ramps down (weather change)`, off at 09:22; `drizzle ended` at 09:22. User: rain over at ~8:02 real, right after the ramp-down. The soft end works; the override was released before the rainy profile had blended in, so replace vs. add (spike 0.4 c/d) was not visible here.
 - Whole run as designed: one log line per step, no errors, no foreign-override hand-off.
+
+## 17. Rain intensity vs. MoodyRain's `p1.y` (day 53 07:30–08:40, MoodyRain dev pak with `MR_DEBUG_VIEW 1`, `mwp_rain steps`)
+- One screenshot per step; `p1.y` (`sceneRainParams1.y`) read from the last value of MoodyRain's second debug row:
+
+| override / `GetRainIntensity` | `p1.y` | scene rain pass |
+|---|---|---|
+| 0.005 | – | **not drawn** (no debug rows, no drops) |
+| 0.010 | – | **not drawn** |
+| 0.020 | 0.160 | drawn |
+| 0.030 | 0.240 | drawn |
+| 0.100 | 0.800 | drawn |
+| 0.350 | 2.800 | drawn |
+| 0.078 (decay after `off`) | 0.628 | drawn |
+
+- **`p1.y = 8 × rain intensity`, exactly** (all five points). MoodyRain's measured ranges in intensity: onset 0.36–0.49 → 0.045–0.06, drizzle 0.65–1.6 → 0.08–0.2, rain 4–5.7 → 0.5–0.7, downpour ~8 → 1.0.
+- **The engine draws no scene rain at 0.01 or below**; the threshold lies between 0.01 and 0.02 (`p1.y` 0.08–0.16). The vanilla wet tail (0.006, §6) is therefore never drawn as rain, and MoodyRain never sees `p1.y` below ~0.08–0.16. The first drops in the ramp test (§12, "~0.008") were read off a timeline; this run places them just above 0.01.
+- Consequence for drizzle: the low end 0.01 of `DRIZZLE.level` is invisible → level 0.015–0.03 (`p1.y` 0.12–0.24). The ramp still starts at 0, so the first ~third of it is dry, which only delays the visible start.
+- For MoodyRain: drizzle arrives at `p1.y` 0.12–0.24, all below `MR_HEAVY_DRIZZLE` 0.8 (drizzle floor values); `rainFade = p1.y / MR_FADE_INTENSITY (0.117)` is already ≥ 1 there, so drizzle shows at full density of the drizzle look.
+- The 0.006 check was not finished (not needed: 0.01 is already not drawn).

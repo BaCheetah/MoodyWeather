@@ -11,7 +11,8 @@
 --   * Vanilla changes the profile when the profile's own hold timer runs out (§1e).
 --     Re-applying our profile every game hour resets that timer and holds it (§1f).
 --   * Quest scenes pause world time (Calendar.IsWorldTimePaused), cutscenes jump it (§1d).
---     Then we touch nothing and wait a while afterwards.
+--     Then we touch nothing and wait a while afterwards. Dialogues pause it too, but only for
+--     seconds: a pause up to SHORT_PAUSE_S keeps our profile and schedule.
 --   * Timers die when a save is loaded (§1d): re-armed on every OnGameplayStarted.
 --
 -- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on.
@@ -151,6 +152,7 @@ local FAR_STEP_BLEND = 1.5      -- blend factor for a two-step change
 local JUMP_H = 1                -- more game time than this between two ticks = time jump
 local AFTER_LOAD_H = { 0.5, 2 } -- first change after a load
 local AFTER_QUEST_H = { 2, 4 }  -- wait after a quest scene / time jump before changing
+local SHORT_PAUSE_S = 60        -- shorter world time pauses (dialogues) keep profile and schedule
 
 ----------------------------------------------------------------------------------------------
 -- Helpers
@@ -273,6 +275,7 @@ local S = M.s
 -- S.lastApplyAt  world hours of the last (re-)apply
 -- S.lastTick     world hours at the previous tick
 -- S.wasPaused    world time was paused at the previous tick
+-- S.pausedTicks  ticks the current pause has lasted (real time = ticks * TICK_MS)
 -- S.backoff      text: why we are waiting (nil = not waiting)
 -- S.locked       true = no changes, keep holding the current profile
 -- S.enabled      false = hands off, vanilla runs the weather
@@ -440,14 +443,29 @@ local function tick()
 		if not now or not S.enabled then return end
 
 		if timePaused() then
-			if not S.wasPaused then log("%s  world time paused (quest scene), hands off", clock(now)) end
+			if not S.wasPaused then
+				log("%s  world time paused (dialogue or quest scene), hands off", clock(now))
+				S.pausedTicks = 0
+			end
 			S.wasPaused, S.lastTick = true, now
+			S.pausedTicks = (S.pausedTicks or 0) + 1
 			return
 		end
+		local jumped = S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick)
 		if S.wasPaused then
 			S.wasPaused = false
-			backOff(now, "quest scene ended", AFTER_QUEST_H)
-		elseif S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick) then
+			local pausedS = (S.pausedTicks or 0) * TICK_MS / 1000
+			if jumped then
+				backOff(now, string.format("time jump %+.1f h after a pause", now - S.lastTick), AFTER_QUEST_H)
+			elseif pausedS > SHORT_PAUSE_S then
+				backOff(now, string.format("quest scene ended (paused ~%d s)", pausedS), AFTER_QUEST_H)
+			else
+				-- a dialogue: quests rarely change the weather in one, and re-rolling the schedule on
+				-- every dialogue kept the weather standing still in talky stretches
+				log("%s  short pause (~%d s), schedule kept, next change %s", clock(now), pausedS,
+					clock(S.nextChangeAt or now))
+			end
+		elseif jumped then
 			backOff(now, string.format("time jump %+.1f h", now - S.lastTick), AFTER_QUEST_H)
 		end
 		S.lastTick = now

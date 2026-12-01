@@ -45,7 +45,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - **Hold** (findings §1f): re-apply the current profile every game hour so vanilla's hold timer never runs out. While a blend is still running, re-apply with the remaining blend time, not the full one.
 - **Re-arm after each load**: timers die on load (findings §1d). Hook `UIAction.RegisterEventSystemListener(..., "System", "OnGameplayStarted", ...)` (the pattern several installed mods use); on every event, kill the old timer and start a new one.
 - **Back off** (nothing changes, timer keeps running):
-  - `Calendar.IsWorldTimePaused()` is true (quest scene, findings §1d),
+  - `Calendar.IsWorldTimePaused()` is true (quest scene, findings §1d). Dialogues pause it too: a pause of at most `SHORT_PAUSE_S` (60 real s) keeps the profile and the schedule (one play session had ~17 dialogue pauses of a few seconds, each re-rolled the next change 2–4 h ahead and the weather stood still for hours); a longer pause lets go of the profile and waits 2–4 h,
   - the world time jumped more than 1 h between two ticks (cutscene/quest/fast travel). After a jump the current weather may come from the quest, so the director waits one full hold time before the next change.
 - After a load the active profile is unknown (no getter): the state becomes "unknown", the first change comes after a short random hold (0.5–2 h) and blends softly from whatever is there.
 - No `RebuildClouds` and `Force = false` (findings §1b).

@@ -188,6 +188,7 @@ Rule (CLAUDE.md §3.2): no quality cvars, ever. Look cvars only from one switcha
 - Director has to export the blend: `S.blendFrom`, `S.blendStartAt`, `S.blendH` next to `S.blendEndsAt`. On an interrupted blend (fog roll, `mw_set`) the module lerps from its own current value to the new target.
 
 ### Step 0 — Spikes (probe mod)
+Status: 0.1 ✅ (not saved), 0.4 a/b ✅ + ramp test (findings §12), 0.4 c/d moved into the step-1 test. Next: 0.2, 0.3, 0.5 before step 2.
 Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - 0.1 Do written cvars survive a restart? Check `game.cfg`, `attributes.xml` / profile files after quitting with changed values (decides whether uninstalling is clean).
 - 0.2 What does the graphics menu reset? Change the GI / volumetric preset, read the whitelisted cvars.
@@ -200,7 +201,8 @@ Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - Override 0.01–0.03 (findings §12: drops from ~0.008, sound from ~0.011 and already big drops, no real drizzle sound; puddles at 0.03 after ~2 real min). Ramp in from 0 over 0.3–0.5 h (the engine has no fade-in; 0.5 h looked right in game), ramp down over 0.2–0.3 h to ~0.003 before setting -1 (from low values -1 ends the visible rain within ~10 s), lasts 0.5–2 h, never across a change into a drier group.
 - MoodyRain may need a look at the drizzle end (very low intensity); check once the director drives it.
 - Mostly warm front (steady rain) and rear side (last drops), rarely high, never in back-off, lock or `mw_off`.
-- Our own drizzle does not count as rain for `lastRainAt`, `START_WET`, `REGIME_START_WET` (if 0.4a shows that `GetRainIntensity()` reports the override).
+- Our own drizzle does not count as rain for `lastRainAt`, `START_WET`, `REGIME_START_WET`: `GetRainIntensity()` reports the override (findings §12a), so the director tracks its own override value.
+- Replace or add (spike 0.4 c/d, not measured): the design does not depend on it. While the override is on, `GetRainIntensity()` cannot show engine rain, so the director never lets the two overlap: drizzle only on profiles with rain probability 0, it ramps down and ends before every change of profile (also a change into a rainy group), and any foreign weather change (back-off: quest scene, time jump) sets -1 at once. Check c/d once in the step-1 test with `mwp_rain 0.05` + `mwp_set summer_overcast_B 600 0 0`; if the override adds, nothing changes, if it replaces, the rules above already cover it.
 - Safety: −1 on every `OnGameplayStarted`, at once on back-off, `mw_off`, `mw_lock`.
 - `weather_sim.py`: drizzle share and length per situation.
 - Test: a warm-front day: is the drizzle visible, does MoodyRain carry it, does it stop after a load?

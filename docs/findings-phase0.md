@@ -153,6 +153,15 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - `System.SetCVar` from mod Lua works without devmode; the read-back equals the written value.
 - **(a) `GetRainIntensity()` reports the override exactly** (0.03 → 0.030, 0.06 → 0.060), one 5 s tick after the write. `wh_env_RainCurrentAmount` stays 1. So the director cannot tell its own drizzle from engine rain by reading the intensity: it has to track its own override.
 - **(b) 0.03 already shows light rain at once** (user): no fade-in, the override switches rain on immediately even under a clear profile. 0.03 is not a subtle drizzle; a ramp has to start from 0 (or lower than 0.03), and the low end of the planned 0.03–0.1 band is already visible rain.
-- Only steps 0.03 and 0.06 are in the log (the game was quit during 0.06), so 0.1–0.35, the decay after `off`, sound and wet surfaces are not logged yet.
-- **0.1 (persistence)**: quit with the override still at 0.06. `settings.xml`, `attributes.xml` and `profile.xml` (written on quit) and every `.cfg` in the game folder contain no `RainIntensityOverride` → not saved. Confirm at the next start with `mwp_cvar wh_env_RainIntensityOverride` (expected -1).
-- Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`.
+- First run: only 0.03 and 0.06 were logged (the game was quit during 0.06).
+- **Second run** (day 53 07:51–09:14, steps 0.005 / 0.01 / 0.02 / 0.03 / 0.1 / 0.35, 45 real s each; user timestamps = real time since the start of the run):
+  - 0.005: nothing noted.
+  - ~1:26, end of 0.01 (or the very start of 0.02): first drops, then the first sound; for a moment it sounded like trees dripping after rain. → **visible threshold ≈ 0.01–0.02**, sound follows the drops.
+  - ~3:26, during 0.1: puddles seen (maybe earlier, not checked often).
+  - ~3:40, around the step to 0.35: the rain jumped clearly.
+  - Screenshots (one per step, 15 s in): drops only readable at 0.35; light rain does not show at 640 px.
+  - **Decay after `off` (-1)**: no cut. `GetRainIntensity` falls smoothly by ~0.6× per 5 real s (0.35 → 0.21 → 0.13 → 0.078 → 0.047 → 0.028 → 0.017 → 0.010 → 0.006), ~45 real s to near 0. Switching the override off ends rain like a natural shower end.
+  - Before the run the save rained a little (0.125 under the `rear` situation); `mwp_set semicloudy_clear 0 1 1` dried it to 0.000 within 5 s.
+- **0.1 (persistence) ✅**: after quitting with 0.06 set, the next start reads `wh_env_RainIntensityOverride = -1`. Not saved; an uninstall leaves nothing behind.
+- Consequence for drizzle (Phase 3 step 1): useful band ≈ 0.01–0.03 (drops + sound, no heavy rain); 0.1 already makes puddles. Onset is a step (no engine fade-in), so a ramp from 0 over the first minutes is needed; the end can simply be -1 (engine fade-out).
+- Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`. Also: does a slow ramp (`mwp_rain 0.03 30`) make the onset soft?

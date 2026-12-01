@@ -192,12 +192,12 @@ Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - 0.1 Do written cvars survive a restart? Check `game.cfg`, `attributes.xml` / profile files after quitting with changed values (decides whether uninstalling is clean).
 - 0.2 What does the graphics menu reset? Change the GI / volumetric preset, read the whitelisted cvars.
 - 0.3 What do cutscenes change? Extend `mwp_watch` with a cvar list, log through a cutscene (`Cutscene.cfg` overrides).
-- 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)? Tool: `mwp_rain` (probe). Run: `mw_off`, a dry profile, `mwp_rain steps` (0.03 → 0.35, screenshot per step) for a–b; `mwp_rain 0.05` then `mwp_set summer_overcast_B 600 0 0` for c–d; quit with the override still set for 0.1.
+- 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)? Tool: `mwp_rain` (probe). Run: `mw_off`, a dry profile, `mwp_rain steps` (0.005 → 0.35, screenshot per step) for a–b; `mwp_rain 0.05` then `mwp_set summer_overcast_B 600 0 0` for c–d; quit with the override still set for 0.1.
 - 0.5 Performance with `moodybench` A/B: troposphere fog (`e_svoTI_Troposphere_Active`), higher GI propagation. Anything measurable → quality cvar, off the whitelist.
 
 ### Step 1 — Drizzle (director)
 - Extra state `drizzle` on `cloudy_*` and `summer_overcast` (A) only: `summer_overcast_B` / `_C` rain on their own (0.4 / 0.3), and the override replaces engine rain, so drizzle there would suppress real rain. Start only when engine rain ≈ 0.
-- Override 0.03–0.1, 0.3–0.5 h ramp in and out, lasts 0.5–2 h, never across a change into a drier group.
+- Override 0.01–0.03 (findings §12: drops and sound from ~0.01–0.02, puddles at 0.1), ramp in from 0 over 0.3–0.5 h (the engine has no fade-in), out by setting -1 (the engine fades out by itself in ~45 real s), lasts 0.5–2 h, never across a change into a drier group.
 - Mostly warm front (steady rain) and rear side (last drops), rarely high, never in back-off, lock or `mw_off`.
 - Our own drizzle does not count as rain for `lastRainAt`, `START_WET`, `REGIME_START_WET` (if 0.4a shows that `GetRainIntensity()` reports the override).
 - Safety: −1 on every `OnGameplayStarted`, at once on back-off, `mw_off`, `mw_lock`.

@@ -147,3 +147,12 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - **Rain follows the cloud field over the player, not only the profile**: `mw_set foggy_storm` at 14:13 (blend 1 h). With the old clouds still overhead, rain stayed at 0.05–0.18 from 14:59 to 15:31 (it looked like the storm had ended). Rebuild at 15:33 while indoors → rain 0.96 at 15:41. Matches §1 (instant + rebuild = rain within seconds) and §1b / §9 (no rebuild = rain comes late).
   → A storm without a rebuild rains weakly until its clouds have drifted in. Watch whether storms feel too dry outdoors; a longer `brewing` gives the clouds time.
 - Passing storm: 16:58 `foggy_storm -> foggy_storm_no_rain` (storm->passing, blend 1 h). Rain 1.00 until 17:31, then 0.81 (17:41), 0.63 (17:46), 0.11 (18:09), 0.05 after the indoor rebuild at 18:10. The rain dies out over ~1 h under the dark sky; user: "wirkt richtig clean".
+
+## 12. Spike 0.4: rain override `wh_env_RainIntensityOverride` (day 53 07:20–07:50, director off, `mwp_rain steps`)
+- Dry start: `mwp_set semicloudy_clear 0 1 1` → rain 0.000.
+- `System.SetCVar` from mod Lua works without devmode; the read-back equals the written value.
+- **(a) `GetRainIntensity()` reports the override exactly** (0.03 → 0.030, 0.06 → 0.060), one 5 s tick after the write. `wh_env_RainCurrentAmount` stays 1. So the director cannot tell its own drizzle from engine rain by reading the intensity: it has to track its own override.
+- **(b) 0.03 already shows light rain at once** (user): no fade-in, the override switches rain on immediately even under a clear profile. 0.03 is not a subtle drizzle; a ramp has to start from 0 (or lower than 0.03), and the low end of the planned 0.03–0.1 band is already visible rain.
+- Only steps 0.03 and 0.06 are in the log (the game was quit during 0.06), so 0.1–0.35, the decay after `off`, sound and wet surfaces are not logged yet.
+- **0.1 (persistence)**: quit with the override still at 0.06. `settings.xml`, `attributes.xml` and `profile.xml` (written on quit) and every `.cfg` in the game folder contain no `RainIntensityOverride` → not saved. Confirm at the next start with `mwp_cvar wh_env_RainIntensityOverride` (expected -1).
+- Open: (c) weather sets rain while the override is on, (d) replace or add: `mwp_rain 0.05`, then `mwp_set summer_overcast_B 600 0 0`.

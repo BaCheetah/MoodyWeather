@@ -192,7 +192,7 @@ Order: 0.4 and 0.1 first (only they gate step 1), the rest before step 2.
 - 0.1 Do written cvars survive a restart? Check `game.cfg`, `attributes.xml` / profile files after quitting with changed values (decides whether uninstalling is clean).
 - 0.2 What does the graphics menu reset? Change the GI / volumetric preset, read the whitelisted cvars.
 - 0.3 What do cutscenes change? Extend `mwp_watch` with a cvar list, log through a cutscene (`Cutscene.cfg` overrides).
-- 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)?
+- 0.4 `wh_env_RainIntensityOverride`: (a) does `GetRainIntensity()` report the override? (b) do rain sound, MoodyRain and wet surfaces follow 0.03–0.1? (c) what happens if a quest sets rain while it is active? (d) does it replace or add to engine rain (expected: replace)? Tool: `mwp_rain` (probe). Run: `mw_off`, a dry profile, `mwp_rain steps` (0.03 → 0.35, screenshot per step) for a–b; `mwp_rain 0.05` then `mwp_set summer_overcast_B 600 0 0` for c–d; quit with the override still set for 0.1.
 - 0.5 Performance with `moodybench` A/B: troposphere fog (`e_svoTI_Troposphere_Active`), higher GI propagation. Anything measurable → quality cvar, off the whitelist.
 
 ### Step 1 — Drizzle (director)

@@ -2,6 +2,7 @@
 
 Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
 
+- **Public, pseudonymous repo** (`BaCheetah/MoodyWeather`). Commits run as `BaCheetah <bacheetah@proton.me>`. Real names, private e-mail addresses and local paths never go into the repo (code, docs, commit messages); machine paths and notes belong in the git-ignored `CLAUDE.local.md` and `notes/`.
 - Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/findings-phase0.md](docs/findings-phase0.md).
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:

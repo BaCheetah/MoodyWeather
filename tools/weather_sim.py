@@ -4,7 +4,7 @@ Usage: python -I tools/weather_sim.py [--days 2000] [--seed 1] [path/to/moodywea
 
 Reads GROUPS, NEXT, MOODS, NIGHT_FOG, FLASH, REGIMES and the numbers it needs straight from the
 Lua source and replays the director tick by tick (weather situations, time-of-day weights, trend,
-holds, holdUntil, far-step blends, the night fog roll on wet ground, flash storms). Quest back-offs and loads are not simulated. Prints the share of
+holds, holdUntil, far-step blends, the night fog roll on wet ground, flash storms, drizzle). Quest back-offs and loads are not simulated. Prints the share of
 game time per group, overall and per mood window, plus the targets from docs/PLAN.md (storms per
 day and when they start, mist in the morning, longest unchanged weather).
 """
@@ -129,6 +129,8 @@ class Director:
         self.regime_ends = rng.uniform(*self.regimes['high']['len'])
         self.last_rain = None
         self.events = []     # (time, kind): storm starts, flash storms, night fog
+        self.dz = None       # running drizzle: [start, end]
+        self.drizzles = []   # (start, end, regime)
 
     def hold_for(self, g, start):
         if 'holdUntil' in g:
@@ -160,8 +162,22 @@ class Director:
             hold = self.hold_for(self.by_id[gid], now + blend)
         if gid == 'storm' and self.group != 'storm':
             self.events.append((now, 'storm'))
+        dzr = self.t['DRIZZLE']
+        if self.dz and now < self.dz[1]:        # an early change ramps a running drizzle down
+            if now < self.dz[0]:
+                self.drizzles.pop()
+            else:
+                self.dz[1] = min(self.dz[1], now + self.rng.uniform(*dzr['rampOut']))
+                self.drizzles[-1] = (self.dz[0], self.dz[1], self.drizzles[-1][2])
         self.group, self.profile = gid, name
         self.next_change = now + blend + hold
+        if name in dzr['profiles'] and not (self.dz and now < self.dz[1])                 and self.rng.random() < dzr['chance'].get(self.regime, 0):
+            start = now + blend + self.rng.uniform(*dzr['delay'])
+            ramp = self.rng.uniform(*dzr['rampIn']) + self.rng.uniform(*dzr['rampOut'])
+            plateau = min(self.rng.uniform(*dzr['plateau']), self.next_change - 0.1 - start - ramp)
+            if plateau >= dzr['minPlateau']:
+                self.dz = [start, start + ramp + plateau]
+                self.drizzles.append((self.dz[0], self.dz[1], self.regime))
 
     def flash_step(self, now):
         gid, blend, hold = self.queue.pop(0)
@@ -228,7 +244,7 @@ def simulate(tables, days, seed):
         d.tick(i * STEP)
         timeline.append(d.group)
         regimes.append(d.regime)
-    return timeline, regimes, d.events
+    return timeline, regimes, d.events, d.drizzles
 
 
 def main():
@@ -238,12 +254,12 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
     src = open(a.lua, encoding='utf-8').read()
-    tables = {k: lua_table(src, k) for k in ('GROUPS', 'NEXT', 'MOODS', 'NIGHT_FOG', 'FLASH', 'REGIMES')}
+    tables = {k: lua_table(src, k) for k in ('GROUPS', 'NEXT', 'MOODS', 'NIGHT_FOG', 'FLASH', 'REGIMES', 'DRIZZLE')}
     for k in ('MAX_HOLD_H', 'WET_GROUND_H', 'WET_GROUND_FOG'):
         tables[k] = lua_number(src, k)
     moods = tables['MOODS']
     order = [g['id'] for g in tables['GROUPS']]
-    timeline, regimes, events = simulate(tables, a.days, a.seed)
+    timeline, regimes, events, drizzles = simulate(tables, a.days, a.seed)
 
     total = {g: 0 for g in order}
     by_mood = {m['name']: {g: 0 for g in order} for m in moods}
@@ -310,6 +326,21 @@ def main():
     if mist_ends:
         print('mist burn-off starts: earliest %.2f, latest %.2f (clock hours)' % (min(mist_ends), max(mist_ends)))
     print('longest unchanged group: %.1f h' % ((longest + 1) * STEP))
+    hours = a.days * 24
+    dz_total = sum(e - s0 for s0, e, _ in drizzles if e <= hours)
+    lens = sorted(e - s0 for s0, e, _ in drizzles if e <= hours)
+    if lens:
+        print('drizzle: %.1f%% of game time, one every %.1f game days, length median %.1f h (%.1f-%.1f)'
+              % (100.0 * dz_total / hours, a.days / len(lens), lens[len(lens) // 2], lens[0], lens[-1]))
+        reg_time = {r: sum(1 for x in regimes if x == r) * STEP for r in rids}
+        print('  by weather situation: ' + ', '.join(
+            '%s %.1f%%' % (r, 100.0 * sum(e - s0 for s0, e, rr in drizzles if rr == r) / max(reg_time[r], 1)) for r in rids))
+        rain_groups = ('showers', 'storm')
+        rainy = sum(1 for i in range(len(timeline)) if timeline[i] in rain_groups) * STEP
+        print('  rain incl. drizzle: %.1f%% of game time (showers/storm groups %.1f%%)'
+              % (100.0 * (rainy + dz_total) / hours, 100.0 * rainy / hours))
+    else:
+        print('drizzle: none')
 
 
 if __name__ == '__main__':

@@ -15,7 +15,10 @@
 --     seconds: a pause up to SHORT_PAUSE_S keeps our profile and schedule.
 --   * Timers die when a save is loaded (§1d): re-armed on every OnGameplayStarted.
 --
--- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on.
+--   * Drizzle: light rain through the engine's rain override on grey profiles without rain (DRIZZLE).
+--
+-- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on,
+--          mw_drizzle [on|off|now].
 -- Log tag in kcd.log: [MoodyWeather].
 
 MoodyWeather = MoodyWeather or {}
@@ -128,6 +131,22 @@ local REGIMES = {
 -- Situation after a load (unknown), by whether it rains right now.
 local REGIME_START_DRY = { high = 3, warm = 1.5, rear = 1.5, inversion = 0.5 }
 local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
+
+-- Drizzle: light rain under a grey sky that has no rain of its own, through the engine's rain
+-- override (wh_env_RainIntensityOverride, -1 = off; findings §12). Rolled once whenever one of
+-- `profiles` (rain probability 0) is applied, with `chance` by weather situation. Then: wait
+-- `delay` h after the blend, ramp in from 0 to a peak in `level` over `rampIn` h (the engine has no
+-- fade-in), hold `plateau` h, ramp down to `tail` over `rampOut` h, then -1 (the engine fades the
+-- rest in seconds). Everything has to end before the next change; a shorter plateau than
+-- `minPlateau` = no drizzle. An early change (front, fog roll, mw_set) ramps it down at once.
+-- Values: drops from ~0.008, sound from ~0.011, puddles at 0.03 after a few minutes.
+local DRIZZLE = {
+	profiles = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast" },
+	chance = { high = 0.04, warm = 0.45, cold = 0.15, rear = 0.3, inversion = 0.1 },
+	level = { 0.01, 0.03 }, delay = { 0, 1 }, rampIn = { 0.3, 0.5 }, plateau = { 0.5, 2 },
+	rampOut = { 0.2, 0.3 }, tail = 0.003, minPlateau = 0.3,
+}
+local RAIN_CVAR = "wh_env_RainIntensityOverride"
 
 -- Wet ground: night fog is more likely when it rained within this many game hours.
 local WET_GROUND_H = 12
@@ -286,13 +305,141 @@ local S = M.s
 -- S.regime       id of the current weather situation (REGIMES)
 -- S.regimeEndsAt world hours when the situation moves on
 -- S.lastRainAt   world hours when it last rained (wet ground for night fog)
+-- S.dz           running drizzle: { startAt, inEnd, holdEnd, outEnd, peak, outFrom } (nil = none)
+-- S.dzLast       last value we wrote to RAIN_CVAR (nil = the cvar is not ours)
+-- S.drizzleOn    false = never drizzle (mw_drizzle off)
 
 if S.enabled == nil then S.enabled = true end
+if S.drizzleOn == nil then S.drizzleOn = true end
 
 local REGIME_BY_ID = {}
 for _, r in ipairs(REGIMES) do REGIME_BY_ID[r.id] = r end
 
 local function regime() return REGIME_BY_ID[S.regime] or REGIME_BY_ID.high end
+
+----------------------------------------------------------------------------------------------
+-- Drizzle (rain override)
+----------------------------------------------------------------------------------------------
+
+local DRIZZLE_PROFILE = {}
+for _, n in ipairs(DRIZZLE.profiles) do DRIZZLE_PROFILE[n] = true end
+
+local function overrideNow()
+	local ok, v = pcall(System.GetCVar, RAIN_CVAR)
+	return ok and tonumber(v) or nil
+end
+
+-- Engine rain without our own drizzle: while the override is ours, GetRainIntensity() reports it
+-- (findings §12a), and drizzle only runs on profiles without rain, so the engine rain is 0.
+local function engineRain()
+	if S.dzLast ~= nil then return 0 end
+	return rain()
+end
+
+-- Write the override, unless the game (a quest scene) has taken it over: quests write this cvar
+-- too (findings §15), so any value that is not our last write is theirs and we let go.
+local function dzWrite(v, now)
+	local cur = overrideNow()
+	local foreign = (S.dzLast ~= nil and cur ~= nil and math.abs(cur - S.dzLast) > 0.0005)
+		or (S.dzLast == nil and cur ~= nil and cur >= 0)
+	if foreign then
+		log("%s  rain override is %s, set by the game: drizzle hands off", clock(now), tostring(cur))
+		S.dz, S.dzLast = nil, nil
+		return false
+	end
+	local ok, err = pcall(System.SetCVar, RAIN_CVAR, v)
+	if not ok then log("ERROR SetCVar(%s): %s", RAIN_CVAR, tostring(err)); return false end
+	S.dzLast = v >= 0 and v or nil
+	return true
+end
+
+-- Drizzle off at once (back-off, mw_off, lock, load): -1, but only if the value is still ours.
+local function dzClear(now, why)
+	if S.dzLast ~= nil then
+		local cur = overrideNow()
+		if cur ~= nil and math.abs(cur - S.dzLast) <= 0.0005 then
+			pcall(System.SetCVar, RAIN_CVAR, -1)
+			log("%s  drizzle off (%s)", clock(now), why)
+		else
+			log("%s  drizzle: override now %s, set by the game, left alone (%s)", clock(now), tostring(cur), why)
+		end
+	elseif S.dz then
+		log("%s  drizzle cancelled (%s)", clock(now), why)
+	end
+	S.dz, S.dzLast = nil, nil
+end
+
+-- Soft end before a change: ramp down from the current value (or cancel if it has not started).
+local function dzEnd(now, why)
+	local d = S.dz
+	if not d then return end
+	if now < d.startAt then
+		S.dz = nil
+		log("%s  drizzle cancelled (%s)", clock(now), why)
+		return
+	end
+	if now >= d.holdEnd then return end -- already ramping down
+	d.outFrom = S.dzLast or 0
+	d.inEnd, d.holdEnd = now, now
+	d.outEnd = now + rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
+	log("%s  drizzle ramps down (%s), off %s", clock(now), why, clock(d.outEnd))
+end
+
+-- Plan drizzle for a profile applied at `now` whose blend ends at `blendEnd` and that holds
+-- until `changeAt`. `force` = mw_drizzle now: start now, no roll, push the next change if needed.
+local function dzPlan(now, name, blendEnd, changeAt, force)
+	if not S.drizzleOn or S.locked or S.dz or not DRIZZLE_PROFILE[name] then return false end
+	if not force then
+		local c = DRIZZLE.chance[S.regime or "high"] or 0
+		if math.random() >= c then return false end
+	end
+	local startAt = force and now or (blendEnd + rand(DRIZZLE.delay[1], DRIZZLE.delay[2]))
+	local rampIn = rand(DRIZZLE.rampIn[1], DRIZZLE.rampIn[2])
+	local rampOut = rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
+	local plateau = rand(DRIZZLE.plateau[1], DRIZZLE.plateau[2])
+	local room = changeAt - 0.1 - startAt - rampIn - rampOut
+	if force and room < plateau then
+		S.nextChangeAt = startAt + rampIn + plateau + rampOut + 0.1
+		log("%s  drizzle (forced): next change moved to %s", clock(now), clock(S.nextChangeAt))
+	elseif room < plateau then
+		plateau = room
+	end
+	if plateau < DRIZZLE.minPlateau then
+		log("%s  drizzle rolled but the hold is too short, skipped", clock(now))
+		return false
+	end
+	local d = { startAt = startAt, peak = rand(DRIZZLE.level[1], DRIZZLE.level[2]) }
+	d.inEnd = startAt + rampIn
+	d.holdEnd = d.inEnd + plateau
+	d.outEnd = d.holdEnd + rampOut
+	S.dz = d
+	log("%s  drizzle planned on %s (%s): %s, peak %.3f, rain %.1f h, off %s", clock(now), name,
+		S.regime or "-", clock(d.startAt), d.peak, d.outEnd - d.startAt, clock(d.outEnd))
+	return true
+end
+
+local function dzTick(now)
+	local d = S.dz
+	if not d or now < d.startAt then return end
+	local v
+	if now >= d.outEnd then
+		if S.dzLast ~= nil and dzWrite(-1, now) then log("%s  drizzle ended", clock(now)) end
+		S.dz, S.dzLast = nil, nil
+		return
+	elseif now < d.inEnd then
+		v = d.peak * (now - d.startAt) / math.max(d.inEnd - d.startAt, 0.01)
+	elseif now < d.holdEnd then
+		v = d.peak
+	else
+		local from = d.outFrom or d.peak
+		v = from + (DRIZZLE.tail - from) * (now - d.holdEnd) / math.max(d.outEnd - d.holdEnd, 0.01)
+	end
+	if S.dzLast == nil and not d.started then
+		d.started = true
+		log("%s  drizzle starts (peak %.3f)", clock(now), d.peak)
+	end
+	if S.dzLast == nil or math.abs(v - S.dzLast) >= 0.0005 then dzWrite(v, now) end
+end
 
 -- Enter a weather situation now. A front with `kick` pulls the next change closer.
 local function setRegime(id, now, why)
@@ -341,6 +488,8 @@ local function apply(name, blendH, reason, now, holdH, groupId)
 	local info = PROFILE[name]
 	local g = GROUP_BY_ID[groupId or info.group]
 	local hold = holdH or holdFor(g, now + blendH)
+	-- a running drizzle ramps down first: the new profile may rain itself (no overlap, PLAN step 1)
+	dzEnd(now, "weather change")
 	if not blendTo(name, blendH) then return end
 	local from = S.profile or "unknown"
 	S.profile, S.group = name, g.id
@@ -351,6 +500,7 @@ local function apply(name, blendH, reason, now, holdH, groupId)
 	S.rebuildDue = REBUILD_INDOORS
 	log("%s  %s -> %s (%s, %s, %s, blend %.1f h, hold %.1f h, next %s)",
 		clock(now), from, name, reason, S.regime or "-", moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
+	dzPlan(now, name, S.blendEndsAt, S.nextChangeAt)
 end
 
 local function farBlend(name, fromGroup, toGroup)
@@ -380,7 +530,7 @@ local function change(now, reason)
 		return flashStep(now, reason)
 	end
 	local mood = moodAt(now)
-	local base = fromGroup and NEXT[fromGroup] or (rain() > WET_RAIN and START_WET or START_DRY)
+	local base = fromGroup and NEXT[fromGroup] or (engineRain() > WET_RAIN and START_WET or START_DRY)
 	local weights = moodWeights(moodWeights(base, mood), r)
 	if fromGroup then
 		-- the trend of the situation: building up or clearing
@@ -409,7 +559,7 @@ local function fogRoll(now)
 	if S.fogRollAt - due < 12 then S.fogRollAt = S.fogRollAt + 24 end
 	if now - due > 0.5 or S.locked or S.backoff then return end
 	local fromGroup = S.profile and S.group
-	if fromGroup == "mist" or (not fromGroup and rain() > WET_RAIN) then return end
+	if fromGroup == "mist" or (not fromGroup and engineRain() > WET_RAIN) then return end
 	local wet = S.lastRainAt and now - S.lastRainAt <= WET_GROUND_H
 	local chance = math.min(1, (NIGHT_FOG.chance[fromGroup or "unknown"] or 0) * regime().fog * (wet and WET_GROUND_FOG or 1))
 	if math.random() >= chance then
@@ -425,6 +575,7 @@ end
 
 -- Let go of our profile and wait: the weather now belongs to a quest (or vanilla).
 local function backOff(now, why, waitRange)
+	dzClear(now, "back off")
 	S.profile, S.queue = nil, nil
 	S.fogRollAt = nextFogRoll(now)
 	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
@@ -471,9 +622,9 @@ local function tick()
 		S.lastTick = now
 		if not S.nextChangeAt then S.nextChangeAt = now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2]) end
 		if not S.fogRollAt then S.fogRollAt = nextFogRoll(now) end
-		if rain() > RAIN_SEEN then S.lastRainAt = now end
+		if engineRain() > RAIN_SEEN then S.lastRainAt = now end
 		if not S.regime then
-			setRegime(weighted(rain() > WET_RAIN and REGIME_START_WET or REGIME_START_DRY), now, "start")
+			setRegime(weighted(engineRain() > WET_RAIN and REGIME_START_WET or REGIME_START_DRY), now, "start")
 		elseif now >= S.regimeEndsAt then
 			setRegime(weighted(regime().next), now, "after " .. S.regime)
 		end
@@ -490,6 +641,7 @@ local function tick()
 			-- hold: reset vanilla's hold timer; same profile, so nothing visible happens
 			if blendTo(S.profile, 1) then S.lastApplyAt = now end
 		end
+		dzTick(now)
 	end)
 	if not ok then log("ERROR in tick: %s", tostring(err)) end
 	S.timer = Script.SetTimer(TICK_MS, tick)
@@ -503,6 +655,7 @@ end
 -- Called on every game start and every save load (timers do not survive a load).
 function M:OnGameplayStarted()
 	local now = worldHours()
+	dzClear(now, "save loaded")
 	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
 	S.regime, S.regimeEndsAt, S.lastRainAt = nil, nil, nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
@@ -539,7 +692,10 @@ function M.Status()
 	log("  profile %s (%s)", S.profile or "unknown", S.profile and S.group or "-")
 	log("  next change %s, last apply %s", clock(S.nextChangeAt), clock(S.lastApplyAt))
 	log("  fog roll %s, flash steps left %d", clock(S.fogRollAt), S.queue and #S.queue or 0)
-	log("  rain %.2f, last rain %s", rain(), clock(S.lastRainAt))
+	log("  rain %.3f (engine %.3f), last rain %s", rain(), engineRain(), clock(S.lastRainAt))
+	local d = S.dz
+	log("  drizzle %s%s", S.drizzleOn and "on" or "off", d and string.format(": %s to %s, peak %.3f, now %s",
+		clock(d.startAt), clock(d.outEnd), d.peak, S.dzLast and string.format("%.3f", S.dzLast) or "-") or ", none planned")
 	log("  indoors %s, cloud rebuild %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-")
 end
 
@@ -577,10 +733,12 @@ end
 function M.Lock(line)
 	local v = words(line)[1]
 	if v == nil then S.locked = not S.locked else S.locked = not (v == "0" or v == "off") end
+	if S.locked then dzClear(worldHours(), "lock") end
 	log("lock %s", S.locked and "on: current weather is held" or "off")
 end
 
 function M.Off()
+	dzClear(worldHours(), "mw_off")
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	log("off: vanilla runs the weather again (it changes at its next hold timeout)")
 end
@@ -595,7 +753,31 @@ function M.On()
 	log("on: first change %s", clock(S.nextChangeAt))
 end
 
-System.AddCCommand("mw_status", "MoodyWeather.Status()", "MoodyWeather: show director state")
+-- mw_drizzle [on|off|now]: switch drizzle on or off, or start one now on the current profile
+function M.Drizzle(line)
+	local v = words(line)[1]
+	local now = worldHours()
+	if v == "off" or v == "0" then
+		S.drizzleOn = false
+		dzClear(now, "mw_drizzle off")
+	elseif v == "on" or v == "1" then
+		S.drizzleOn = true
+	elseif v == "now" then
+		if not now or not S.enabled or not S.profile or not DRIZZLE_PROFILE[S.profile] then
+			log("mw_drizzle now: needs a running director on %s (now %s)", table.concat(DRIZZLE.profiles, ", "),
+				S.profile or "unknown")
+			return
+		end
+		S.drizzleOn = true
+		dzClear(now, "mw_drizzle now")
+		dzPlan(now, S.profile, now, S.nextChangeAt or now, true)
+		return
+	end
+	log("drizzle %s (mw_drizzle on|off|now)", S.drizzleOn and "on" or "off")
+end
+
+System.AddCCommand("mw_drizzle", "MoodyWeather.Drizzle('%line')", "MoodyWeather: [on|off|now] drizzle on the grey, dry profiles")
+System.AddCCommand("mw_status","MoodyWeather.Status()", "MoodyWeather: show director state")
 System.AddCCommand("mw_set", "MoodyWeather.SetLine('%line')", "MoodyWeather: <profile> [blend_h] set weather now")
 System.AddCCommand("mw_next", "MoodyWeather.Next()", "MoodyWeather: change to the next weather now")
 System.AddCCommand("mw_regime", "MoodyWeather.Regime('%line')", "MoodyWeather: <high|warm|cold|rear|inversion> set the weather situation now")
@@ -605,4 +787,4 @@ System.AddCCommand("mw_on", "MoodyWeather.On()", "MoodyWeather: take weather ove
 
 local okL, errL = pcall(UIAction.RegisterEventSystemListener, M, "System", "OnGameplayStarted", "OnGameplayStarted")
 if not okL then log("ERROR: cannot listen for OnGameplayStarted: %s", tostring(errL)) end
-log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on")
+log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle")

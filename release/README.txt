@@ -1,10 +1,11 @@
 MoodyWeather - weather that feels alive, for Kingdom Come: Deliverance II
 https://github.com/BaCheetah/MoodyWeather
 
-Best together with its sister mod MoodyRain 1.1.0 or newer (procedural rain shader), which draws
-MoodyWeather's drizzle as fine, sparse rain:
+Best together with its sister mods MoodyRain 1.1.0 or newer (rain drops; draws MoodyWeather's
+drizzle as fine, sparse rain) and MoodyClouds (volumetric clouds):
 https://github.com/BaCheetah/MoodyRain
-Both mods work on their own.
+https://github.com/BaCheetah/MoodyClouds
+All three work on their own.
 
 INSTALL
   1. Extract this zip into your KCD2 game folder (the folder that contains Bin, Data and Mods),

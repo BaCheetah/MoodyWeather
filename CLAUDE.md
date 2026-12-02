@@ -13,7 +13,8 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
   - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0 recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.1.0+). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
-  - **MoodyClouds** (prototype, not a repo): `<game>\MoodyClouds_proto\` — adaptive-resolution cloud raymarching on top of BohemianSkies (its A/B frame-time logger MoodyBench is in MoodyLab). Becomes a repo only if the FPS gain is proven, and then on vanilla `Clouds.cfx`.
+  - **MoodyClouds** (`..\MoodyClouds`, 1.0.0): volumetric cloud shader (`Clouds.cfx`), engine pak, tuned on the vanilla weather profiles the director plays. Its A/B frame-time logger MoodyBench is in MoodyLab.
+  - **MoodyLab** (`..\MoodyLab`): dev tools, the MoodyWeather probe (`mwp_*`) and MoodyBench; never released.
 
 ## 1. Copyright
 - **Never commit Warhorse game files or extracts** (`mission_mission0.xml`, tables, scripts, `.cfx`, `.dds`, paks). Extracts for analysis go into `extract/` (git-ignored). Profile names, numbers and API names may be quoted in docs as facts.
@@ -56,7 +57,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
   ```powershell
   python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
   ```
-- `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.1.0+ and start with the same disclaimer quote as MoodyRain's README / Nexus text.
+- `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.1.0+ and MoodyClouds and start with the same disclaimer quote as MoodyRain's README / Nexus text.
 - `docs/` — plan and measured findings. `dist/`, `extract/`, `notes/` and `CLAUDE.local.md` are git-ignored.
 
 ## 7. Local test setup
@@ -64,6 +65,6 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 - ERV values and curves are not used anywhere in this repo. Own colour grading is the separate project **MoodyLUT**.
 
 ## 8. Versions & releases
-- **Last released version**: none yet (1.0.0 prepared, to be released together with MoodyRain 1.1.0).
+- **Last released version / tag**: `v1.0.0` (GitHub, source only; Nexus upload together with MoodyRain 1.1.0 and MoodyClouds).
 - **Version bump checklist**: `VERSION`, `<version>` in `src/director/mod.manifest`, `CHANGELOG.md` (new `## X.Y.Z` at the top), `README.md` / `release/README.txt` / `nexus/description.bbcode` (features, commands), rebuild (`build_mod.py director` refuses a mismatch).
 - **Releases**: tag `vX.Y.Z`, title `vX.Y.Z — <Feature 1>, <Feature 2> & <Feature 3>`, notes = bullet list of all changes since the last release. GitHub release = source only (link to Nexus); upload `dist\MoodyWeather-X.Y.Z.zip` to Nexus.

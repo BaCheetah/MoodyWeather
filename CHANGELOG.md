@@ -14,6 +14,7 @@ First public release.
 - **Drizzle on Grey Days**:
   - Light rain under grey skies that have no rain of their own, mostly in warm fronts and on the rear side. It ramps in and out softly and never overlaps the game's own rain.
   - [MoodyRain](https://github.com/BaCheetah/MoodyRain) 1.1.0 or newer draws it as fine, sparse rain.
+- **Sister Mods**: best together with [MoodyRain](https://github.com/BaCheetah/MoodyRain) 1.1.0+ and [MoodyClouds](https://github.com/BaCheetah/MoodyClouds); all three work on their own.
 - **Quest Weather Wins**:
   - The director backs off in quest scenes, cutscenes and fast travel and never touches weather a quest has set (including the quest's own rain).
 - **Clean & Light**:

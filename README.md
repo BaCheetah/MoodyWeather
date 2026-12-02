@@ -6,7 +6,7 @@
 
 **MoodyWeather** is a weather director: a small Lua mod that picks and blends the game's own weather profiles so the weather develops like real weather. Clouds thicken before the rain, storms build up and pass, fog forms on calm nights and burns off in the morning, and some days just stay grey and drizzly. No `-devmode`, no helper mods, no graphics settings touched, and quest weather always wins.
 
-> **Best together with [MoodyRain](https://github.com/BaCheetah/MoodyRain)** (sister mod, 1.1.0 or newer), a procedural rain shader. It draws MoodyWeather's drizzle as fine, sparse rain and heavier rain with real depth. Both work on their own; MoodyRain follows the game's rain intensity, so whatever weather the director picks drives it automatically.
+> **Best together with [MoodyRain](https://github.com/BaCheetah/MoodyRain)** (procedural rain drops, 1.1.0 or newer: draws the drizzle as fine, sparse rain) and **[MoodyClouds](https://github.com/BaCheetah/MoodyClouds)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
 
 ---
 
@@ -82,23 +82,43 @@ These switches are not saved: they last until you quit the game.
 
 ---
 
-## Compatibility & Known Limits
+## Performance & Tested Setup
 
-- **Not compatible** with other mods that run the weather (switch or hold weather profiles, or set the rain intensity override): only one director can hold the weather.
-- Works with mods that only change how weather looks (rain, cloud and sky shaders), and with regular `Mods\` folder mods.
-- **Drizzle sound**: the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound (it cannot be changed from a Lua mod).
-- After loading a save the director does not know the current weather (the game has no getter for it): it continues from whatever is there with a fresh weather situation.
+MoodyWeather draws nothing itself: it only tells the game which of its own weather profiles to blend to. The script wakes up every 5 real seconds for a few cheap checks, so it has no measurable frame-time cost (not benchmarked; the weather itself costs what the game's profiles cost, storms and fog included).
 
-| Recommended | Why |
+**Developed and tested on**
+| | |
 |---|---|
-| **[MoodyRain](https://github.com/BaCheetah/MoodyRain)** (sister mod, 1.1.0+) | Procedural rain shader; draws the drizzle as fine rain and every rain with depth. Engine pak, no conflict. |
+| GPU | NVIDIA GeForce RTX 5070 Ti |
+| Resolution | 2560 × 1440, DLSS upscaling + DLSS Frame Generation (via the *KCD2 Frame Generation* mod) |
+| Game | KCD2 1.5.6 |
 
 ---
 
-## For Developers
+## Recommended Mod Combos
+
+| Mod | Why | Notes |
+|---|---|---|
+| **[MoodyRain](https://github.com/BaCheetah/MoodyRain)** (sister mod, 1.1.0+) | Procedural rain drops; draws the director's drizzle as fine, sparse rain and every rain with depth | Engine pak (rain shader), no conflict. |
+| **[MoodyClouds](https://github.com/BaCheetah/MoodyClouds)** (sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
+| **KCD2 Frame Generation** (DLSS 4 / Frame Generation) | FPS headroom for the heavier clouds and rain of the sister mods | No conflict. |
+
+**Not compatible**: other mods that run the weather (switch or hold weather profiles, or set the rain intensity override). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
+
+---
+
+## Known Limits
+
+- **Drizzle sound**: the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound (it cannot be changed from a Lua mod).
+- After loading a save the director does not know the current weather (the game has no getter for it): it continues from whatever is there with a fresh weather situation.
+
+---
+
+## Source Code & How to Build Yourself
+
+This repository contains **only MoodyWeather's own code**: one Lua script and its manifest. No Warhorse game files are stored here; the director uses the weather profiles of *your* game installation, and profile names and numbers are quoted in the docs as facts only.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts about the game's weather system: [docs/findings-phase0.md](docs/findings-phase0.md). Developer context: [CLAUDE.md](CLAUDE.md).
-- No Warhorse files are stored here: profile names and numbers are quoted as facts only.
 
 ### Build
 Python 3.10+ (standard library only):

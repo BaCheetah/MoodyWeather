@@ -2,11 +2,13 @@
 
 Usage: python -I tools/build_mod.py <director|probe> [--game <KCD2 folder>] [--no-install]
   The game folder comes from --game or the environment variable KCD2_GAME.
-  director  MoodyWeather (src/director, mod id moodyweather)
-  probe     MoodyWeatherProbe dev tool (src/probe, mod id moodyweatherprobe)
+  director  MoodyWeather (src/director, mod id moodyweather); also writes the release zip
+            dist/MoodyWeather-<VERSION>.zip (Nexus upload, extracted into the game folder)
+  probe     MoodyWeatherProbe dev tool (src/probe, mod id moodyweatherprobe), never released
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +21,35 @@ MODS = {
     'probe': ('probe', 'moodyweatherprobe'),
 }
 GAME_ENV = 'KCD2_GAME'
+# files at the zip root next to Mods/ (prefixed, users extract the zip into the game folder)
+RELEASE_DOCS = [('release/README.txt', 'MoodyWeather_README.txt'), ('CHANGELOG.md', 'MoodyWeather_CHANGELOG.md')]
+
+
+def read_version():
+    v = open(os.path.join(REPO, 'VERSION'), encoding='utf-8').read().strip()
+    if not re.fullmatch(r'\d+\.\d+\.\d+', v):
+        sys.exit('VERSION is not X.Y.Z: %r' % v)
+    return v
+
+
+def check_release(src, version):
+    manifest = open(os.path.join(src, 'mod.manifest'), encoding='utf-8').read()
+    m = re.search(r'<version>([^<]*)</version>', manifest)
+    if not m or m.group(1).strip() != version:
+        sys.exit('src/director/mod.manifest version %s != VERSION %s' % (m and m.group(1), version))
+    changelog = open(os.path.join(REPO, 'CHANGELOG.md'), encoding='utf-8').read()
+    if not re.search(r'^## %s\s*$' % re.escape(version), changelog, re.M):
+        sys.exit('CHANGELOG.md has no "## %s" section' % version)
+
+
+def make_zip(mod_id, dist, version):
+    path = os.path.join(REPO, 'dist', 'MoodyWeather-%s.zip' % version)
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for rel, name in RELEASE_DOCS:
+            z.write(os.path.join(REPO, rel), name)
+        z.write(os.path.join(dist, 'mod.manifest'), 'Mods/%s/mod.manifest' % mod_id)
+        z.write(os.path.join(dist, 'Data', mod_id + '.pak'), 'Mods/%s/Data/%s.pak' % (mod_id, mod_id))
+    return path
 
 
 def game_running():
@@ -65,9 +96,15 @@ def main():
     ap.add_argument('--no-install', action='store_true')
     a = ap.parse_args()
     folder, mod_id = MODS[a.mod]
+    src = os.path.join(REPO, 'src', folder)
     dist = os.path.join(REPO, 'dist', mod_id)
-    pak = build(os.path.join(REPO, 'src', folder), mod_id, dist)
+    if a.mod == 'director':
+        version = read_version()
+        check_release(src, version)
+    pak = build(src, mod_id, dist)
     print('built: ' + pak)
+    if a.mod == 'director':
+        print('zip:   ' + make_zip(mod_id, dist, version))
     if not a.no_install:
         if not a.game:
             sys.exit('No game folder: pass --game <KCD2 folder> or set %s (or use --no-install).' % GAME_ENV)

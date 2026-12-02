@@ -1,0 +1,40 @@
+MoodyWeather - weather that feels alive, for Kingdom Come: Deliverance II
+https://github.com/BaCheetah/MoodyWeather
+
+Best together with its sister mod MoodyRain 1.1.0 or newer (procedural rain shader), which draws
+MoodyWeather's drizzle as fine, sparse rain:
+https://github.com/BaCheetah/MoodyRain
+Both mods work on their own.
+
+INSTALL
+  1. Extract this zip into your KCD2 game folder (the folder that contains Bin, Data and Mods),
+     e.g. ...\steamapps\common\KingdomComeDeliverance2
+     -> the mod ends up in Mods\moodyweather\ (mod.manifest + Data\moodyweather.pak)
+  2. Open Mods\mod_order.txt with Notepad (create it if it does not exist) and add this line:
+         moodyweather
+  3. Start the game and load a save. The first weather change comes within 0.5-2 game hours.
+
+UNINSTALL
+  Delete the folder Mods\moodyweather and remove its line from Mods\mod_order.txt.
+  MoodyWeather stores nothing in your saves and changes no settings: vanilla weather simply
+  takes over again at its next change. Safe to add or remove in the middle of a playthrough.
+
+CONSOLE (optional, open with ~)
+  mw_status                 what the director is doing (weather, situation, next change, drizzle)
+  mw_set <profile> [hours]  blend to a weather profile now (mw_set alone lists the profiles)
+  mw_next                   change to the next weather now
+  mw_regime <id>            set the weather situation: high, warm, cold, rear, inversion
+  mw_lock [0|1]             hold the current weather
+  mw_drizzle [on|off|now]   switch drizzle on or off, or start one now on a grey sky
+  mw_off / mw_on            hand the weather back to vanilla / take it over again
+  The settings are not saved: mw_off, mw_lock and mw_drizzle off last until you quit the game.
+  Every decision is logged to kcd.log in the game folder with the tag [MoodyWeather].
+
+NOTES
+  - Quest weather always wins: in quest scenes and after cutscenes or fast travel the director
+    waits and does not touch the weather.
+  - The rain sound of drizzle is the game's own: at very low intensity it plays single big drops,
+    there is no separate drizzle sound.
+  - Do not combine with other mods that run the weather (switch or hold weather profiles, or set
+    the rain intensity override): only one director can hold the weather.
+  - Works with mods that only change how weather looks (rain, cloud and sky shaders).

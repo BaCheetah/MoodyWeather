@@ -5,8 +5,8 @@ An atmosphere suite for KCD2 where every module stands alone and has one job:
 
 | Module | Kind | Status |
 |---|---|---|
-| **MoodyRain** | shader (engine pak), own repo | v1.0.2 released |
-| **Weather Director** | Lua + data (Mods folder) | this repo, core |
+| **MoodyRain** | shader (engine pak), own repo | v1.0.2 released, 1.1.0 prepared |
+| **Weather Director** | Lua + data (Mods folder) | this repo, core; 1.0.0 prepared (= director 0.6.0), released together with MoodyRain 1.1.0 |
 | **MoodyClouds** | shader | prototype, only if the benchmark proves an FPS gain |
 | **Atmosphere** (post-rain haze, fog by time of day, nights) | shader / Lua | later |
 

@@ -3,9 +3,9 @@
   <info>
     <name>MoodyWeather</name>
     <modid>moodyweather</modid>
-    <description>Weather director: weather that develops (clear, clouds, showers, storms and back) driven by weather situations (high, warm front, cold front, rear side) with a daily rhythm (night fog, afternoon storms, rare flash storms), soft blends, and stays out of quest scenes.</description>
-    <author>MoodyRain</author>
-    <version>0.6.0</version>
+    <description>Weather director: weather that develops (clear, clouds, showers, storms and back) under weather situations (high, warm front, cold front, rear side, grey fog days) with a daily rhythm (night fog, afternoon storms, rare flash storms), drizzle on grey days, soft blends, and stays out of quest scenes. Best together with MoodyRain.</description>
+    <author>BaCheetah</author>
+    <version>1.0.0</version>
     <created_on>2026-11-30</created_on>
   </info>
 </kcd_mod>

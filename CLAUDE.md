@@ -7,7 +7,7 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
   - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0 recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.1.0+). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
-  - **MoodyClouds** (prototype, not a repo): `<game>\MoodyClouds_proto\` — adaptive-resolution cloud raymarching on top of BohemianSkies, plus the `Mods\moodybench` A/B frame-time logger. Becomes a repo only if the FPS gain is proven, and then on vanilla `Clouds.cfx`.
+  - **MoodyClouds** (prototype, not a repo): `<game>\MoodyClouds_proto\` — adaptive-resolution cloud raymarching on top of BohemianSkies (its A/B frame-time logger MoodyBench is in MoodyLab). Becomes a repo only if the FPS gain is proven, and then on vanilla `Clouds.cfx`.
 
 ## 1. Copyright
 - **Never commit Warhorse game files or extracts** (`mission_mission0.xml`, tables, scripts, `.cfx`, `.dds`, paks). Extracts for analysis go into `extract/` (git-ignored). Profile names, numbers and API names may be quoted in docs as facts.
@@ -15,7 +15,7 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 
 ## 2. Code style
 - Code, comments, docs and log lines in English.
-- Log tag `[MoodyWeather]` (director) / `[MWProbe]` (probe) in `kcd.log`.
+- Log tag `[MoodyWeather]` in `kcd.log` (the probe in MoodyLab logs `[MWProbe]`).
 
 ## 3. Design principles (lessons from ERVWHDO; nothing of it is reused)
 ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-example:
@@ -44,9 +44,9 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 
 ## 6. Repo layout & build
 - `src/director/` — **MoodyWeather** director (`moodyweather.lua`): weather chain over profile groups, steered by hidden weather situations (REGIMES: high, warm front, cold front, rear side, inversion with grey fog days) and time-of-day moods (MOODS), plus a night fog roll, flash storms and passing storms (`passing` after `storm`), drizzle through the rain override on grey dry profiles (`DRIZZLE`: rolled per change by weather situation, ramped in and out, never overlapping engine rain, hands off when the game writes the override), a cloud rebuild once the player is indoors (`REBUILD_INDOORS`), hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_regime`, `mw_lock`, `mw_off`, `mw_on`, `mw_drizzle [on|off|now]`.
-- `src/probe/` — **MoodyWeatherProbe** (dev tool): `mwp_dump` (API + weather cvars), `mwp_set <profile> [blend=0] [force=1] [rebuild=1]`, `mwp_watch [sec]` (game time, rain intensity, clock state; 0 = off), `mwp_cvar <name> [value]`, `mwp_hold <profile> [every_h=1] [blend=3600]`, `mwp_partial <A> <B> <C> [at] [blend_h] [blendC_h]` (partial blend spike), `mwp_rain <value> [ramp_min] | off | steps [hold_s]` (rain override spike: sets `wh_env_RainIntensityOverride`, logs read-back, rain intensity and `RainCurrentAmount` every 5 s), `mwp_look [snap|mark|diff|reset|watch [sec]|series <cvar> <v1> ..]` (look cvars vs. graphics menu: marks look cvars ×1.1, then reports which ones a menu change reset; `watch` logs every change of look, quality and cutscene cvars; `series` steps a cvar through values with a screenshot each and restores it), `mwp_shot [now|test|<game_min>|delay <s>|method|partial]` (typed shots wait `delay` real s, default 5, to close the console; `now` at once; screenshots via `r_GetScreenShot 1` into `Saved Games\kingdomcome2\screenshots\screenshot_YYMMDD_HHMMSS.jpg`, 2560×1440; an open console is captured too). Downscale with ffmpeg (`-vf scale=800:-1`) before reading.
+- **MoodyWeatherProbe** (dev tool, `mwp_*` commands quoted in `docs/`) and **MoodyBench** (A/B frame-time logger) live in the sister repo **MoodyLab** (`..\MoodyLab`, https://github.com/BaCheetah/MoodyLab), built there with its own `tools/build_mod.py <probe|bench|all>`. Command reference: its README.
 - `tools/weather_sim.py` — simulates the director over ~2000 game days from the Lua tuning tables (GROUPS, NEXT, MOODS). Run after every tuning change.
-- `tools/build_mod.py <director|probe>` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs. `director` also checks `VERSION` = `src/director/mod.manifest` `<version>` and a `## <VERSION>` section in `CHANGELOG.md`, and writes the release zip `dist\MoodyWeather-<VERSION>.zip` (root: `MoodyWeather_README.txt` from `release/README.txt`, `MoodyWeather_CHANGELOG.md`, `Mods/moodyweather/`; users extract it into the game folder). The probe is a dev tool and never released. The game folder comes from `--game` or the environment variable `KCD2_GAME`:
+- `tools/build_mod.py director` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs. `director` also checks `VERSION` = `src/director/mod.manifest` `<version>` and a `## <VERSION>` section in `CHANGELOG.md`, and writes the release zip `dist\MoodyWeather-<VERSION>.zip` (root: `MoodyWeather_README.txt` from `release/README.txt`, `MoodyWeather_CHANGELOG.md`, `Mods/moodyweather/`; users extract it into the game folder). The game folder comes from `--game` or the environment variable `KCD2_GAME`:
   ```powershell
   python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
   ```

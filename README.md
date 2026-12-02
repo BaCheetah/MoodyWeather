@@ -112,18 +112,14 @@ Simulate the weather tables over ~2000 game days after every tuning change:
 python -I tools/weather_sim.py
 ```
 
-### Dev probe (not released)
-```powershell
-python -I tools/build_mod.py probe
-```
-Installs `Mods\moodyweatherprobe`, a test tool for the weather API (`mwp_dump`, `mwp_set`, `mwp_watch`, `mwp_rain`, `mwp_look`, `mwp_shot`, …; tag `[MWProbe]`). Not needed to play.
+### Dev tools (not released)
+The probe used to measure the weather system (`mwp_*` commands in [docs/](docs/)) and an A/B frame-time bench live in [MoodyLab](https://github.com/BaCheetah/MoodyLab). Not needed to play.
 
 ### Repository Layout
 | Path | Purpose |
 |---|---|
 | `src/director/` | MoodyWeather: `moodyweather.lua` (tuning tables at the top) + `mod.manifest` |
-| `src/probe/` | MoodyWeatherProbe dev tool |
-| `tools/build_mod.py` | Pack, zip and install a mod |
+| `tools/build_mod.py` | Pack, zip and install the director |
 | `tools/weather_sim.py` | Monte-Carlo simulation of the director's tables |
 | `release/` | Readme shipped in the zip (as `MoodyWeather_README.txt`, next to `MoodyWeather_CHANGELOG.md`) |
 | `nexus/` | Nexus Mods description (BBCode) |

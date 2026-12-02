@@ -59,7 +59,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - `mw_off` / `mw_on`: stop re-applying, so vanilla takes over at its next hold timeout / take weather over again.
 
 ### 1.4 Build & test
-- `tools/build_mod.py <director|probe>` builds and installs either mod ✅.
+- `tools/build_mod.py director` builds and installs the director ✅ (the probe moved to [MoodyLab](https://github.com/BaCheetah/MoodyLab) and is built there).
 - In-game checks: (1) a play session with time skips shows a believable sequence in the log, with no jump bigger than one step; (2) the Semine wedding save: the director backs off while time is paused; (3) loading a save re-arms the timer (`OnGameplayStarted` log line); (4) `mw_off` hands weather back to vanilla (changes within a few game hours).
 - Results: (1) ✅ first test; (3) ✅ re-armed on every load (5 loads, incl. level switch); (2) ✅ wedding save (day 33 21:00) logs `world time paused (quest scene), hands off`; time stays paused through the end cutscene, so the `quest scene ended` back-off only comes once the follow-up scene releases the clock (not played); (4) ✅ `mw_off` logs and the director stays off across loads; that vanilla then changes again is not observed yet (needs a few game hours).
 

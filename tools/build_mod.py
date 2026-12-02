@@ -1,10 +1,10 @@
 """Pack a MoodyWeather mod and install it into the game's Mods folder.
 
-Usage: python -I tools/build_mod.py <director|probe> [--game <KCD2 folder>] [--no-install]
+Usage: python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
   The game folder comes from --game or the environment variable KCD2_GAME.
   director  MoodyWeather (src/director, mod id moodyweather); also writes the release zip
             dist/MoodyWeather-<VERSION>.zip (Nexus upload, extracted into the game folder)
-  probe     MoodyWeatherProbe dev tool (src/probe, mod id moodyweatherprobe), never released
+  The MoodyWeatherProbe dev tool lives in the MoodyLab repo (github.com/BaCheetah/MoodyLab).
 """
 import argparse
 import os
@@ -18,7 +18,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # name -> (source folder, mod id); the Lua file is <mod id>.lua
 MODS = {
     'director': ('director', 'moodyweather'),
-    'probe': ('probe', 'moodyweatherprobe'),
 }
 GAME_ENV = 'KCD2_GAME'
 # files at the zip root next to Mods/ (prefixed, users extract the zip into the game folder)

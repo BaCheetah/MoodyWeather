@@ -1,6 +1,6 @@
 # Phase 0 — Measured Findings
 
-All measured on 2026-11-30, Steam version, without `-devmode`, with the MoodyWeatherProbe mod (`src/probe`).
+All measured on 2026-11-30, Steam version, without `-devmode`, with the MoodyWeatherProbe mod (now in [MoodyLab](https://github.com/BaCheetah/MoodyLab), `src/probe`).
 
 ## 1. Direct weather switch works (core question) ✅
 - `EnvironmentModule.BlendTimeOfDay("foggy_storm", 0, true)` + `EnvironmentModule.RebuildClouds()` called from mod Lua: fog, storm clouds and rain appear **instantly** (user-confirmed in game). Return values: `nil`.

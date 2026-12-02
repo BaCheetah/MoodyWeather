@@ -237,3 +237,9 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - An own `rain` instance on the player follows `rain_intensity` exactly; **0.05 sounded best as drizzle** (user). Without engine rain it is stable; next to engine rain (`mwp_rain 0.02`) it drops out while turning / moving at every value (0.01 … 1), also with occlusion off (`occl Ignore`) and the proxy at head height → instance limit on the event, not occlusion.
 - The engine rain sound cannot be muted: global `rain_intensity` (held 30 s at 0) and `wh_env_DisableRainController 1` change nothing audible (drops stay visible).
 - → No drizzle sound from Lua. Only path left: an own FMOD bank (FMOD Studio 2.02; unclear whether the game loads extra banks, bus GUIDs of the master bank, whole-file override of the ATL xml). Not pursued.
+
+## 19. Cloud map speed and transitions (2026-12-02, MoodyBot `experiments/transitions.py`, director off)
+- Without `RebuildClouds` the cloud field reshapes toward the new profile only at `wh_e_CloudMapSpeed` (vanilla 56). Fair → cloudy (1.5 h blend) still showed fair cumulus and blue sky at the end of the blend at 56; at 400 it matched a fully rebuilt `cloudy_no_rain` by the end of the blend.
+- The cvar does not change how fast clouds visibly travel (bursts 3 s apart at 56 / 150 / 400 look the same); it only sets how fast the field converges.
+- → Director: `CLOUD_MAP` raises it to 250 during each of our blends, ramped in over the first 15 % of the blend and back to 56 over 0.5 game h after it; reset on load and `mw_off`. `mw_status` shows the current value. The indoor rebuild stays as a backstop.
+- Details and the transition film: MoodyBot `docs/FINDINGS.md` §7–8.

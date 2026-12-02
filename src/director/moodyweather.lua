@@ -162,6 +162,14 @@ local RAIN_SEEN = 0.1           -- rain intensity that counts as "it rained"
 -- after the blend has ended (a new change first waits for its own blend). false = never.
 local REBUILD_INDOORS = true
 
+-- Cloud map speed during blends. Without a rebuild the cloud field reshapes toward the new profile only at
+-- the engine's cloud map speed (wh_e_CloudMapSpeed, vanilla 56): at 56 a fair -> cloudy blend still looked
+-- fair half an hour after it ended, at 400 it reached the rebuilt look by the end of the blend. The cvar sets
+-- how fast the field reshapes, not how fast clouds visibly travel (MoodyBot findings, cloud map speed).
+-- So it is raised from the start of each of our blends (ramp over `rampIn` of the blend) and eased back to
+-- `base` over `tailH` game hours after the blend ends. false = never touch the cvar.
+local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn = 0.15, holdH = 0.4, tailH = 0.5 }
+
 -- Where to start when the current weather is unknown (after a load or a quest scene).
 local START_DRY = { fair = 3, cloudy = 4, overcast = 1.5 }
 local START_WET = { overcast = 1, showers = 3, brewing = 1 }
@@ -311,6 +319,8 @@ local S = M.s
 -- S.dz           running drizzle: { startAt, inEnd, holdEnd, outEnd, peak, outFrom } (nil = none)
 -- S.dzLast       last value we wrote to RAIN_CVAR (nil = the cvar is not ours)
 -- S.drizzleOn    false = never drizzle (mw_drizzle off)
+-- S.blendStartAt world hours when our current blend started (cloud map boost)
+-- S.cmLast       last value we wrote to CLOUD_MAP.cvar (nil = untouched / back at base)
 
 if S.enabled == nil then S.enabled = true end
 if S.drizzleOn == nil then S.drizzleOn = true end
@@ -485,6 +495,39 @@ local function nextFogRoll(now)
 	return t
 end
 
+-- Cloud map speed: boost while a blend of ours runs, ease back to base afterwards.
+local function cmWrite(v)
+	if S.cmLast and math.abs(S.cmLast - v) < 5 then return end
+	local ok = pcall(System.SetCVar, CLOUD_MAP.cvar, v)
+	if ok then S.cmLast = v end
+end
+
+local function cmReset()
+	if CLOUD_MAP and S.cmLast then
+		pcall(System.SetCVar, CLOUD_MAP.cvar, CLOUD_MAP.base)
+		S.cmLast = nil
+	end
+end
+
+local function cmTick(now)
+	if not CLOUD_MAP or not S.blendStartAt or not S.blendEndsAt then return end
+	local f
+	if now < S.blendEndsAt then
+		local ramp = math.max(0.05, (S.blendEndsAt - S.blendStartAt) * CLOUD_MAP.rampIn)
+		f = math.min(1, math.max(0, (now - S.blendStartAt) / ramp))
+	elseif now < S.blendEndsAt + CLOUD_MAP.holdH then
+		f = 1 -- the cloud field lags the blend: keep the boost a while after it (MoodyBot findings section 8)
+	else
+		f = 1 - (now - S.blendEndsAt - CLOUD_MAP.holdH) / CLOUD_MAP.tailH
+	end
+	if f <= 0 then
+		cmReset()
+		S.blendStartAt = nil
+		return
+	end
+	cmWrite(CLOUD_MAP.base + (CLOUD_MAP.boost - CLOUD_MAP.base) * f)
+end
+
 -- Apply a profile now and schedule the next change after its blend + a hold
 -- (`holdH` given = fixed hold, otherwise from the group and mood).
 local function apply(name, blendH, reason, now, holdH, groupId)
@@ -498,6 +541,7 @@ local function apply(name, blendH, reason, now, holdH, groupId)
 	S.profile, S.group = name, g.id
 	S.lastApplyAt = now
 	S.blendEndsAt = now + blendH
+	S.blendStartAt = blendH > 0 and now or nil
 	S.nextChangeAt = S.blendEndsAt + hold
 	S.backoff = nil
 	S.rebuildDue = REBUILD_INDOORS
@@ -645,6 +689,7 @@ local function tick()
 			if blendTo(S.profile, 1) then S.lastApplyAt = now end
 		end
 		dzTick(now)
+		cmTick(now)
 	end)
 	if not ok then log("ERROR in tick: %s", tostring(err)) end
 	S.timer = Script.SetTimer(TICK_MS, tick)
@@ -659,6 +704,8 @@ end
 function M:OnGameplayStarted()
 	local now = worldHours()
 	dzClear(now, "save loaded")
+	cmReset()
+	S.blendStartAt = nil
 	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
 	S.regime, S.regimeEndsAt, S.lastRainAt = nil, nil, nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
@@ -699,7 +746,8 @@ function M.Status()
 	local d = S.dz
 	log("  drizzle %s%s", S.drizzleOn and "on" or "off", d and string.format(": %s to %s, peak %.3f, now %s",
 		clock(d.startAt), clock(d.outEnd), d.peak, S.dzLast and string.format("%.3f", S.dzLast) or "-") or ", none planned")
-	log("  indoors %s, cloud rebuild %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-")
+	log("  indoors %s, cloud rebuild %s, cloud map %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-",
+		S.cmLast and string.format("%.0f", S.cmLast) or "base")
 end
 
 function M.SetLine(line)
@@ -742,6 +790,8 @@ end
 
 function M.Off()
 	dzClear(worldHours(), "mw_off")
+	cmReset()
+	S.blendStartAt = nil
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	log("off: vanilla runs the weather again (it changes at its next hold timeout)")
 end

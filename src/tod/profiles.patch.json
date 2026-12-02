@@ -1,0 +1,1337 @@
+{
+  "_comment": "MoodyWeather TOD profile patch v4 (2026-12-02, overnight). Built with tools/tod.py from the installed game. Reasons per change: docs/tod-profiles.md.",
+  "profiles": {
+    "cloudless_sunny|cloudless_sunny_B|semicloudy_clear|semicloudy_clear_B|cloudy_no_rain|cloudy_no_rain_B": {
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "envelope": [
+          [
+            0,
+            1.5
+          ],
+          [
+            4,
+            2.5
+          ],
+          [
+            6,
+            3.0
+          ],
+          [
+            8,
+            2.0
+          ],
+          [
+            10,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20.5,
+            1.4
+          ],
+          [
+            24,
+            1.5
+          ]
+        ]
+      },
+      "Volumetric fog 2: In-scattering factor": {
+        "envelope": [
+          [
+            0,
+            1.2
+          ],
+          [
+            5,
+            1.6
+          ],
+          [
+            7,
+            1.6
+          ],
+          [
+            9,
+            1.2
+          ],
+          [
+            10.5,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            21,
+            1.2
+          ],
+          [
+            24,
+            1.2
+          ]
+        ]
+      }
+    },
+    "cloudy_frequent_showers|cloudy_frequent_showers_B|foggy_drizzly|foggy_drizzly_B|q_M48_foggy_no_rain|foggy_storm_no_rain|foggy_storm|foggy_storm_B": {
+      "Sun color": {
+        "desaturate": [
+          [
+            0,
+            0.3
+          ],
+          [
+            6.5,
+            0.3
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19.5,
+            0.3
+          ],
+          [
+            24,
+            0.3
+          ]
+        ]
+      },
+      "Cloud shading: Sun custom color": {
+        "desaturate": [
+          [
+            0,
+            0.2
+          ],
+          [
+            6.5,
+            0.2
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19.5,
+            0.2
+          ],
+          [
+            24,
+            0.2
+          ]
+        ]
+      },
+      "Volumetric fog 2: Fog albedo color (sun radial)": {
+        "desaturate": [
+          [
+            0,
+            0.3
+          ],
+          [
+            6.5,
+            0.3
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19.5,
+            0.3
+          ],
+          [
+            24,
+            0.3
+          ]
+        ]
+      },
+      "Cloud shading: Sun light multiplier": {
+        "envelope": [
+          [
+            0,
+            0.4
+          ],
+          [
+            6.5,
+            0.4
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19.5,
+            0.4
+          ],
+          [
+            24,
+            0.4
+          ]
+        ]
+      }
+    },
+    "cloudless_sunny_B": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.05
+          ],
+          [
+            6,
+            0.3
+          ],
+          [
+            10,
+            0.9
+          ],
+          [
+            13.5,
+            1.8
+          ],
+          [
+            16,
+            1.4
+          ],
+          [
+            17.5,
+            0.6
+          ],
+          [
+            19,
+            0.05
+          ],
+          [
+            24,
+            0.05
+          ]
+        ]
+      }
+    },
+    "semicloudy_clear": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.65
+          ],
+          [
+            6,
+            0.65
+          ],
+          [
+            10,
+            0.9
+          ],
+          [
+            14,
+            1.25
+          ],
+          [
+            16,
+            1.4
+          ],
+          [
+            17,
+            1.5
+          ],
+          [
+            19,
+            1.0
+          ],
+          [
+            20.5,
+            0.65
+          ],
+          [
+            24,
+            0.65
+          ]
+        ]
+      }
+    },
+    "semicloudy_clear_B": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.6
+          ],
+          [
+            5,
+            0.55
+          ],
+          [
+            7,
+            0.6
+          ],
+          [
+            10,
+            0.88
+          ],
+          [
+            14,
+            1.0
+          ],
+          [
+            17,
+            0.9
+          ],
+          [
+            20,
+            0.55
+          ],
+          [
+            24,
+            0.6
+          ]
+        ]
+      },
+      "Volumetric clouds: Clouds thickness": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            20,
+            0.6
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      }
+    },
+    "cloudy_no_rain": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.92
+          ],
+          [
+            6,
+            0.92
+          ],
+          [
+            11,
+            0.95
+          ],
+          [
+            15,
+            0.95
+          ],
+          [
+            20,
+            0.92
+          ],
+          [
+            24,
+            0.92
+          ]
+        ]
+      },
+      "Global illumination multiplier": {
+        "scale": 2.25
+      }
+    },
+    "cloudy_no_rain_B": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.95
+          ],
+          [
+            6,
+            0.95
+          ],
+          [
+            11,
+            1.0
+          ],
+          [
+            15,
+            1.0
+          ],
+          [
+            17,
+            0.92
+          ],
+          [
+            20,
+            0.95
+          ],
+          [
+            24,
+            0.95
+          ]
+        ]
+      },
+      "Global illumination multiplier": {
+        "scale": 2.0
+      }
+    },
+    "cloudy_no_rain_C": {
+      "Global illumination multiplier": {
+        "scale": 2.0
+      },
+      "Sky light: Sun intensity multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            7,
+            1.0
+          ],
+          [
+            9,
+            1.2
+          ],
+          [
+            17,
+            1.2
+          ],
+          [
+            19,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Saturation": {
+        "scale": 0.86
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "envelope": [
+          [
+            0,
+            1.25
+          ],
+          [
+            4,
+            1.75
+          ],
+          [
+            6,
+            2.0
+          ],
+          [
+            8,
+            1.5
+          ],
+          [
+            10,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20.5,
+            1.2
+          ],
+          [
+            24,
+            1.25
+          ]
+        ]
+      },
+      "Volumetric fog 2: In-scattering factor": {
+        "envelope": [
+          [
+            0,
+            1.1
+          ],
+          [
+            5,
+            1.3
+          ],
+          [
+            7,
+            1.3
+          ],
+          [
+            9,
+            1.1
+          ],
+          [
+            10.5,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            21,
+            1.1
+          ],
+          [
+            24,
+            1.1
+          ]
+        ]
+      },
+      "EV Auto compensation": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            1.07
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            1.07
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      }
+    },
+    "summer_overcast": {
+      "Sky light: Sun intensity multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            7,
+            1.0
+          ],
+          [
+            9,
+            0.88
+          ],
+          [
+            13,
+            0.78
+          ],
+          [
+            17,
+            0.88
+          ],
+          [
+            19,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "EV Auto compensation": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            1.07
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            1.12
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Saturation": {
+        "scale": 0.96
+      }
+    },
+    "summer_overcast_B": {
+      "Volumetric clouds: Global cloudiness": {
+        "scale": 1.3
+      },
+      "Saturation": {
+        "scale": 0.94
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 1.3
+      }
+    },
+    "summer_overcast_C": {
+      "EV Auto compensation": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            1.07
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            1.12
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Saturation": {
+        "scale": 0.97
+      }
+    },
+    "cloudy_frequent_showers": {
+      "Cloud shading: Sun light multiplier": {
+        "scale": 0.6
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 1.8
+      }
+    },
+    "cloudy_frequent_showers_B": {
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            1.085
+          ],
+          [
+            7,
+            1.085
+          ],
+          [
+            8.5,
+            1.25
+          ],
+          [
+            17.5,
+            1.25
+          ],
+          [
+            19,
+            1.085
+          ],
+          [
+            24,
+            1.085
+          ]
+        ]
+      },
+      "Sky light: Sun intensity multiplier": {
+        "scale": 1.3
+      },
+      "Saturation": {
+        "scale": 0.86
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 1.4
+      },
+      "Sun intensity": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.3
+          ],
+          [
+            20,
+            0.1
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      }
+    },
+    "foggy_drizzly": {
+      "Sun intensity": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            6,
+            1.0
+          ],
+          [
+            9,
+            0.35
+          ],
+          [
+            17,
+            0.35
+          ],
+          [
+            20,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Volumetric clouds: Global cloudiness": {
+        "scale": 1.15
+      },
+      "Sky light: Sun intensity multiplier": {
+        "scale": 0.65
+      },
+      "Saturation": {
+        "scale": 0.78
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 4.0
+      }
+    },
+    "foggy_drizzly_B": {
+      "Saturation": {
+        "envelope": [
+          [
+            0,
+            0.68
+          ],
+          [
+            6,
+            0.68
+          ],
+          [
+            9,
+            0.95
+          ],
+          [
+            17,
+            0.95
+          ],
+          [
+            20,
+            0.68
+          ],
+          [
+            24,
+            0.68
+          ]
+        ]
+      },
+      "Volumetric clouds: Global cloudiness": {
+        "envelope": [
+          [
+            0,
+            0.75
+          ],
+          [
+            6,
+            0.75
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            21,
+            0.75
+          ],
+          [
+            24,
+            0.75
+          ]
+        ]
+      },
+      "Sky light: Mie scattering": {
+        "envelope": [
+          [
+            0,
+            0.5
+          ],
+          [
+            7,
+            0.5
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.5
+          ],
+          [
+            24,
+            0.5
+          ]
+        ]
+      },
+      "Multiplied by the sun color and added to the global sun": {
+        "envelope": [
+          [
+            0,
+            0.5
+          ],
+          [
+            7,
+            0.5
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.5
+          ],
+          [
+            24,
+            0.5
+          ]
+        ]
+      }
+    },
+    "q_M48_foggy_no_rain": {
+      "EV Auto compensation": {
+        "add": 0.6
+      },
+      "Volumetric clouds: Global cloudiness": {
+        "scale": 1.1
+      },
+      "Sun intensity": {
+        "envelope": [
+          [
+            0,
+            0.4
+          ],
+          [
+            6,
+            0.4
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            0.4
+          ],
+          [
+            24,
+            0.4
+          ]
+        ]
+      },
+      "Saturation": {
+        "scale": 0.95
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 2.0
+      },
+      "Volumetric fog 2: In-scattering factor": {
+        "scale": 1.3
+      }
+    },
+    "foggy_storm_no_rain": {
+      "Volumetric fog 2: Blend factor for sun scattering": {
+        "scale": 0.5
+      },
+      "Sky light: Sun intensity multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            6,
+            1.0
+          ],
+          [
+            9,
+            0.8
+          ],
+          [
+            13,
+            0.75
+          ],
+          [
+            17,
+            0.8
+          ],
+          [
+            20,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Multiplied by the sun color and added to the global sun": {
+        "envelope": [
+          [
+            0,
+            0.5
+          ],
+          [
+            7,
+            0.5
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.5
+          ],
+          [
+            24,
+            0.5
+          ]
+        ]
+      },
+      "EV Auto compensation": [
+        {
+          "add": 0.0
+        },
+        {
+          "envelope": [
+            [
+              0,
+              1.0
+            ],
+            [
+              4,
+              1.0
+            ],
+            [
+              6,
+              1.1
+            ],
+            [
+              8,
+              1.0
+            ],
+            [
+              18,
+              1.0
+            ],
+            [
+              20,
+              1.1
+            ],
+            [
+              22,
+              1.0
+            ],
+            [
+              24,
+              1.0
+            ]
+          ]
+        }
+      ],
+      "EV Max": {
+        "scale": 1.2
+      },
+      "Bloom amount": {
+        "scale": 0.5
+      },
+      "Saturation": {
+        "scale": 0.92
+      },
+      "Wind Velocity": {
+        "scale": 1.25
+      },
+      "Volumetric clouds: Wind speed": {
+        "scale": 1.25
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 0.7
+      }
+    },
+    "foggy_storm": {
+      "Sky light: Sun intensity multiplier": {
+        "scale": 0.9
+      },
+      "Sun intensity": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            0.6
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            0.5
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Sky light: Mie scattering": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.5
+          ],
+          [
+            21,
+            0.5
+          ],
+          [
+            23,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "EV Auto compensation": {
+        "add": -0.5
+      },
+      "Saturation": {
+        "scale": 0.95
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 1.5
+      }
+    },
+    "foggy_storm_B": {
+      "Sun intensity": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            0.3
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            0.15
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Sky light: Sun intensity multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            4,
+            1.0
+          ],
+          [
+            6,
+            0.65
+          ],
+          [
+            8,
+            1.0
+          ],
+          [
+            9,
+            1.15
+          ],
+          [
+            17,
+            1.15
+          ],
+          [
+            18,
+            1.0
+          ],
+          [
+            20,
+            0.65
+          ],
+          [
+            22,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Sky light: Mie scattering": {
+        "envelope": [
+          [
+            0,
+            0.45
+          ],
+          [
+            7,
+            0.45
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.45
+          ],
+          [
+            24,
+            0.45
+          ]
+        ]
+      },
+      "Multiplied by the sun color and added to the global sun": {
+        "envelope": [
+          [
+            0,
+            0.3
+          ],
+          [
+            7,
+            0.3
+          ],
+          [
+            9,
+            1.0
+          ],
+          [
+            17,
+            1.0
+          ],
+          [
+            19,
+            0.3
+          ],
+          [
+            24,
+            0.3
+          ]
+        ]
+      },
+      "Saturation": {
+        "scale": 0.93
+      },
+      "Volumetric fog 2: Fog layer density (bottom)": {
+        "scale": 1.5
+      },
+      "EV Auto compensation": [
+        {
+          "add": 0.15
+        },
+        {
+          "envelope": [
+            [
+              0,
+              1.0
+            ],
+            [
+              4,
+              1.0
+            ],
+            [
+              6,
+              1.1
+            ],
+            [
+              8,
+              1.0
+            ],
+            [
+              18,
+              1.0
+            ],
+            [
+              20,
+              1.1
+            ],
+            [
+              22,
+              1.0
+            ],
+            [
+              24,
+              1.0
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

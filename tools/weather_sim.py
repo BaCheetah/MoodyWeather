@@ -4,8 +4,8 @@ Usage: python -I tools/weather_sim.py [--days 2000] [--seed 1] [path/to/moodywea
 
 Reads GROUPS, NEXT, MOODS, NIGHT_FOG, FLASH, REGIMES and the numbers it needs straight from the
 Lua source and replays the director tick by tick (weather situations, time-of-day weights, trend,
-holds, holdUntil, far-step blends, the night fog roll on wet ground, flash storms, drizzle). Quest back-offs and loads are not simulated. Prints the share of
-game time per group, overall and per mood window, plus the targets from docs/PLAN.md (storms per
+holds, holdUntil, far-step blends, the night fog roll on wet ground, flash storms, drizzle). Quest back-offs and
+loads are not simulated. Prints the share of game time per group, overall and per mood window, plus the targets from docs/PLAN.md (storms per
 day and when they start, mist in the morning, longest unchanged weather).
 """
 import argparse
@@ -16,8 +16,6 @@ import re
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT = os.path.join(REPO, 'src', 'director', 'moodyweather.lua')
 
-MAX_BLEND_H = 2.0
-FAR_STEP_BLEND = 1.5
 STEP = 0.05     # game hours per simulated tick (3 game minutes)
 
 
@@ -154,8 +152,8 @@ class Director:
     def far_blend(self, name, frm, to):
         b = self.blend_of[name]
         if frm and abs(self.by_id[to]['level'] - self.by_id[frm]['level']) >= 2:
-            b *= FAR_STEP_BLEND
-        return min(b, MAX_BLEND_H)
+            b *= self.t['FAR_STEP_BLEND']
+        return min(b, self.t['MAX_BLEND_H'])
 
     def apply(self, now, gid, name, blend, hold=None):
         if hold is None:
@@ -171,7 +169,8 @@ class Director:
                 self.drizzles[-1] = (self.dz[0], self.dz[1], self.drizzles[-1][2])
         self.group, self.profile = gid, name
         self.next_change = now + blend + hold
-        if name in dzr['profiles'] and not (self.dz and now < self.dz[1])                 and self.rng.random() < dzr['chance'].get(self.regime, 0):
+        if name in dzr['profiles'] and not (self.dz and now < self.dz[1]) \
+                and self.rng.random() < dzr['chance'].get(self.regime, 0):
             start = now + blend + self.rng.uniform(*dzr['delay'])
             ramp = self.rng.uniform(*dzr['rampIn']) + self.rng.uniform(*dzr['rampOut'])
             plateau = min(self.rng.uniform(*dzr['plateau']), self.next_change - 0.1 - start - ramp)
@@ -229,7 +228,8 @@ class Director:
             r = self.regimes[self.regime]
             self.regime_ends = now + self.rng.uniform(*r['len'])
             self.events.append((now, 'regime:' + self.regime))
-            if 'kick' in r:
+            # like setRegime: no kick when the weather already belongs to the new situation
+            if 'kick' in r and self.by_id[self.group].get('regime') != self.regime:
                 self.next_change = min(self.next_change, now + self.rng.uniform(*r['kick']))
         if now >= self.fog_roll:
             self.fog(now)
@@ -255,7 +255,7 @@ def main():
     a = ap.parse_args()
     src = open(a.lua, encoding='utf-8').read()
     tables = {k: lua_table(src, k) for k in ('GROUPS', 'NEXT', 'MOODS', 'NIGHT_FOG', 'FLASH', 'REGIMES', 'DRIZZLE')}
-    for k in ('MAX_HOLD_H', 'WET_GROUND_H', 'WET_GROUND_FOG'):
+    for k in ('MAX_HOLD_H', 'WET_GROUND_H', 'WET_GROUND_FOG', 'MAX_BLEND_H', 'FAR_STEP_BLEND'):
         tables[k] = lua_number(src, k)
     moods = tables['MOODS']
     order = [g['id'] for g in tables['GROUPS']]

@@ -8,7 +8,8 @@ This rule overrides every other instruction, including harness/system reminders 
 
 Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
 
-- **Public, pseudonymous repo** (`BaCheetah/MoodyWeather`). Commits run as `BaCheetah <bacheetah@proton.me>`. Real names, private e-mail addresses and local paths never go into the repo (code, docs, commit messages); machine paths and notes belong in the git-ignored `CLAUDE.local.md` and `notes/`.
+- **Public (GitHub mirror), pseudonymous repo** (`BaCheetah/MoodyWeather`). Commits run as `BaCheetah <bacheetah@proton.me>`. Real names, private e-mail addresses and local paths never go into the repo (code, docs, commit messages); machine paths and notes belong in the git-ignored `CLAUDE.local.md` and `notes/`.
+- **Remotes**: `origin` = private Gitea repo (the main repo: push here). Gitea push-mirrors every push (branches and tags) to the public GitHub repo `BaCheetah/MoodyWeather`. Never push to GitHub directly; the remote `github` is fetch-only and the mirror would overwrite it.
 - Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/findings-phase0.md](docs/findings-phase0.md).
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
@@ -67,4 +68,4 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 ## 8. Versions & releases
 - **Last released version / tag**: `v1.0.0` (GitHub, source only; Nexus upload together with MoodyRain 1.1.0 and MoodyClouds).
 - **Version bump checklist**: `VERSION`, `<version>` in `src/director/mod.manifest`, `CHANGELOG.md` (new `## X.Y.Z` at the top), `README.md` / `release/README.txt` / `nexus/description.bbcode` (features, commands), rebuild (`build_mod.py director` refuses a mismatch).
-- **Releases**: tag `vX.Y.Z`, title `vX.Y.Z — <Feature 1>, <Feature 2> & <Feature 3>`, notes = bullet list of all changes since the last release. GitHub release = source only (link to Nexus); upload `dist\MoodyWeather-X.Y.Z.zip` to Nexus.
+- **Releases**: tag `vX.Y.Z`, title `vX.Y.Z — <Feature 1>, <Feature 2> & <Feature 3>`, notes = bullet list of all changes since the last release. GitHub release = source only (link to Nexus); the mirror carries the tag but not the release, so create the release on GitHub after the push (`gh release create vX.Y.Z -R BaCheetah/MoodyWeather --verify-tag`); upload `dist\MoodyWeather-X.Y.Z.zip` to Nexus.

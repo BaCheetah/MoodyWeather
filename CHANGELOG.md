@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Rain and its sound are back at once after the map, inventory or journal instead of rebuilding over several seconds (the game clears the rain while the menu is open).
+- A drizzle running while the menu is open no longer gets stuck after it.
 - Clouds follow a weather change faster: while the weather blends, the cloud field reshapes quicker (the game's cloud map speed), then returns to the value it had before.
 - Drizzle stops as soon as a quest scene holds the time longer than a dialogue.
 - If the game refuses a weather change, the director tries again half a game hour later instead of every few seconds.

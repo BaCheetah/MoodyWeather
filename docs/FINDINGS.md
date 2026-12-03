@@ -243,3 +243,17 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - The cvar does not change how fast clouds visibly travel (bursts 3 s apart at 56 / 150 / 400 look the same); it only sets how fast the field converges.
 - → Director: `CLOUD_MAP` raises it to 250 during each of our blends, ramped in over the first 15 % of the blend and back to 56 over 0.5 game h after it; reset on load and `mw_off`. `mw_status` shows the current value. The indoor rebuild stays as a backstop.
 - Details and the transition film: MoodyBot `docs/FINDINGS.md` §7–8.
+
+## 20. Rain after the player menu (2026-12-03, day 54, director on, bridge listeners, user watching)
+- User report: after the player menu (map, character, inventory, journal: one menu with tabs) the rain disappears and rebuilds over ~5 s, the rain sound too.
+- The menu does not pause world time or script timers (timers tick, `IsWorldTimePaused` false, game time runs on). It is not `OnGamePause`/`OnGameResume` either: those `System` events fire only for the real pause (Esc), and there the rain stays as it was.
+- **While the menu is open the game writes `wh_env_RainIntensityOverride` = 0 and restores the previous value when it closes.** `GetRainIntensity()` reads exactly 0 during the menu. With vanilla's -1 the restore hands back to the engine's rain filter, which starts from 0: 0.134 before the menu → 0.005 right after → 0.119 after ~17 s (about +0.1 per second at first, `wh_env_RainFilterFreq` 0.1). Picture and sound follow that value.
+- The menu consists of the `Apse*` UI elements (`Libs/UI/UIElements/Apse*.xml` in `IPL_GameData.pak`). `UIAction.RegisterElementListener(table, "<element>", -1, "OnShow"|"OnHide", "<fn>")` fires for each of them (map tab: `ApseMapLegendList`, `ApseMap`, `ApseQuestLogList`, `ApseQuestLogDiary`, in that order, all within the same frame).
+- Fix tested live: on the first `OnShow`, with the override at -1, write the current rain as override. The menu's zero comes after that `OnShow`, so the game saves and later restores our value: rain 0.2849 is back at once (user: "yes, it worked"), and after releasing to -1 1.5 s later the filter carries on from there (0.2849 → 0.2850 → 0.2854).
+- Side effect found on the way: a drizzle running when the menu opens saw the menu's 0 as a quest's value and handed off; the game then restored the old drizzle value on close and nobody cleared it until the next load.
+- → Director: `MENU_RAIN` holds the rain over the menu and hands off nothing while the menu is open (drizzle, back-off); a missed `OnHide` is caught when the open menu's override 0 is missing for two ticks.
+
+## 21. Console width (2026-12-03, 2560×1440, ruler line + screenshot)
+- The in-game console does not wrap: it cuts each line at the right edge, about **123 characters** at 2560×1440 (tag included). Seen with `mw_drizzle now` (the profile list ran off) and the MoodyProbe beat lines. At lower resolutions it is likely fewer (font size in pixels not measured).
+- Lua can only log through `System.LogAlways` / `Log` / `LogToConsole`: there is no file-only logger, so every log line also shows in the console.
+- → All Moody Lua mods wrap their log lines at 80 characters (tag included) at a space, continuation lines indented two more (`emit()` behind `log()`). `mw_status` was already one short line per fact; usage messages print one option per line.

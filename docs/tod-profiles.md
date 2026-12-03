@@ -93,3 +93,23 @@ The dawn/dusk orange under heavy cover survived v3's `Sun color` desaturation: t
 | `foggy_drizzly` | sun × 0.35 by day, bottom fog × 4, sky light × 0.65, saturation × 0.78 | Still read as a fair hazy day; should be a grey drizzle day. |
 | storm ladder | `foggy_storm_no_rain` EV 3.0 by day / 3.3 at dawn/dusk, `foggy_storm` 2.5, `foggy_storm_B` 3.15 / 3.47 | Brewing was darker than the storm at dawn/dusk; the order is now brewing > storm, with dawn/dusk lifted. |
 | `foggy_storm_B` | sun × 0.3 at 06 h, Mie × 0.45 at dawn/dusk | Brown glow at dusk. |
+
+## v5 changes (after the v3/v4 comparison review, 2026-12-03)
+| Profiles | Change vs v4 | Why |
+|---|---|---|
+| `summer_overcast` / `_B` / `_C` | `Global illumination multiplier` × 1.75 (0.2 → 0.35), × 1.4 more at 06/20 h; sun × 0.5 at 06 h, × 0.25 at 20 h; EV compensation × 1.1 / × 1.15 at 06 / 20 h | Near-black ground at dawn/dusk under full cover; a sun disc and a warm sunlit hut showed through the closed deck. |
+| `cloudy_no_rain_C` | GI × 1.4 more at 06/20 h, EV × 1.1 / × 1.12, cloud sun light × 0.75 | Still dark at dawn/dusk; bright sunlit "sticker" patches on the dark deck. |
+| `cloudy_frequent_showers` / `_B` | sun × 0.5 at 06 h, × 0.25 / × 0.1 at 20 h; cloud sun light × 0.45 (v4 × 0.6) | Sun disc at 20 h; cream highlights on the deck. |
+| `q_M48_foggy_no_rain` | EV + 1.0 (v4 + 0.6), in-scattering × 1.6, GI × 2.5 (more at 06/20 h) | As dark as the storm; a fog day should be the brightest grey. |
+| `foggy_storm_no_rain` | GI × 1.75, sky light × 0.85-0.9 by day (v4 0.75-0.8) and × 1.1 at 06/20 h, EV Max × 1.1 (v4 × 1.2), sun × 0.6 / × 0.35 at 06 / 20 h, cloud sun light × 0.75 | Storm ladder still inverted: brewing was as dark as or darker than the storm. |
+| `foggy_storm` | sun × 0.35 / × 0.25 at 06 / 20 h, Mie × 0.5 at 05-07 h and × 0.35 at 19-21 h | Red streak at 06 h, sky blown white at 20 h. |
+| `foggy_storm_B` | sun × 0.15 at 06 h, Mie × 0.3 at dawn/dusk | Brown at 06 h. |
+| `foggy_drizzly_B` | bottom fog × 1.5 at 05 h → × 0.6 from 12 h (burn-off), day saturation × 0.85 | Mist as thick at 17 h as at 06 h; green-yellow cast. |
+| `foggy_drizzly` | in-scattering × 1.5 | Crisp ridge: read as plain overcast. |
+| `semicloudy_clear` | cloudiness × 0.5 at 20 h | Cumulus did not dissolve by dusk. |
+
+## v6 / v7 (2026-12-03) and a correction
+- v6: `Sun rays visibility` × 0.3 at dawn/dusk in the overcast, showers, storm, drizzle and fog profiles (smaller halo; the sun disc itself stays); fog colours desaturated in `foggy_storm_B` at dawn/dusk and `foggy_drizzly_B` all day (dawn/dusk neutral, day still cream; storm_B still brown: the tint has another source).
+- v7: `EV Min` lowered at dawn/dusk under full cover. **No effect**, and neither had any EV op since v1: the game runs `r_HDREyeAdaptationMode 1`, which ignores `EV Min` / `EV Max` / `EV Auto compensation` (MoodyBot findings §13). The EV rows in the tables above did nothing; the changes that showed came from GI, sky light, sun, fog and cloud variables.
+- Next: exposure per weather through the director (`wh_r_ExposureBias`, measured to work) instead of the EV variables.
+

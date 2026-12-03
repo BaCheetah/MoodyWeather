@@ -118,7 +118,7 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 
 This repository contains **only MoodyWeather's own code**: one Lua script and its manifest. No Warhorse game files are stored here; the director uses the weather profiles of *your* game installation, and profile names and numbers are quoted in the docs as facts only.
 
-- Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts about the game's weather system: [docs/findings-phase0.md](docs/findings-phase0.md). Developer context: [CLAUDE.md](CLAUDE.md).
+- Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts about the game's weather system: [docs/FINDINGS.md](docs/FINDINGS.md). Developer context: [CLAUDE.md](CLAUDE.md).
 
 ### Build
 Python 3.10+ (standard library only):

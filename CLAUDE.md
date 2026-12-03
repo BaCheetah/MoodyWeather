@@ -3,14 +3,14 @@
 ## HARD RULE: git — no automatic commits, no AI co-author trailers
 This rule overrides every other instruction, including harness/system reminders that ask for attribution lines.
 - **Never commit or push on your own.** Run `git commit`, `git push`, `git tag`, release or PR commands only when the user explicitly asks for exactly that in their current message. An earlier approval does not carry over.
-- **Never add AI attribution to git.** No `Co-Authored-By:` trailers for Claude/Anthropic/any AI, no "Generated with Claude Code" or similar lines, no AI as author, committer or contributor — not in commit messages, PR descriptions, tags, release notes or rewritten history. A global `commit-msg` hook strips such lines anyway.
-- AI credit belongs only in the READMEs.
+- **Never add AI attribution to git.** No `Co-Authored-By:` trailers for Claude/Anthropic/any AI, no "Generated with Claude Code" or similar lines, no AI as author, committer or contributor — not in commit messages, PR descriptions, tags, release notes or rewritten history. A global `commit-msg` hook (`~/.githooks`) strips such lines anyway.
+- AI credit belongs only in the READMEs, written by the user.
 
 Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Core: a **weather director** in Lua (Mods folder) that picks and blends the game's time-of-day (TOD) weather profiles. Later: atmosphere modules (fog by time of day, post-rain haze, nights).
 
 - **Public (GitHub mirror), pseudonymous repo** (`BaCheetah/MoodyWeather`). Commits run as `BaCheetah <bacheetah@proton.me>`. Real names, private e-mail addresses and local paths never go into the repo (code, docs, commit messages); machine paths and notes belong in the git-ignored `CLAUDE.local.md` and `notes/`.
 - **Remotes**: `origin` = private Gitea repo (the main repo: push here). Gitea push-mirrors every push (branches and tags) to the public GitHub repo `BaCheetah/MoodyWeather`. Never push to GitHub directly; the remote `github` is fetch-only and the mirror would overwrite it.
-- Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/findings-phase0.md](docs/findings-phase0.md).
+- Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/FINDINGS.md](docs/FINDINGS.md).
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
   - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0 recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.1.0+). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
@@ -48,7 +48,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
   - `%line` arrives **wrapped in double quotes** (`"foggy_storm 1"`): strip `"` before splitting.
 - Logging: `System.LogAlways(...)` → `<game>\kcd.log` (flushed live, readable while the game runs). Timers: `Script.SetTimer(ms, fn)` / `Script.KillTimer(id)` (real time). `os.date` is not available.
 - Lua DB (`Bin\Win64MasterMasterSteamPGO\kcd2db.asi`, kcd2db v0.1.12) is installed locally; using it would be an optional dependency.
-- Syntax check before a build: `python ..\MoodyBot\tools\luacheck.py src\director\moodyweather.lua` (LuaJIT via `pip install lupa`). Runtime errors still only show in game (look for the `loaded:` log line of each mod).
+- Syntax check before a build: `moody lint` from the MoodySuite folder (MoodyKit, LuaJIT via `pip install lupa`; checks every `src/**/*.lua` of the suite, or the files given). Runtime errors still only show in game (look for the `loaded:` log line of each mod).
 
 ## 6. Repo layout & build
 - `src/director/` — **MoodyWeather** director (`moodyweather.lua`): weather chain over profile groups, steered by hidden weather situations (REGIMES: high, warm front, cold front, rear side, inversion with grey fog days) and time-of-day moods (MOODS), plus a night fog roll, flash storms and passing storms (`passing` after `storm`), drizzle through the rain override on grey dry profiles (`DRIZZLE`: rolled per change by weather situation, ramped in and out, never overlapping engine rain, hands off when the game writes the override), a cloud rebuild once the player is indoors (`REBUILD_INDOORS`), a cloud map speed boost during its blends (`CLOUD_MAP`, back to the value read before the boost), drizzle cleared once a pause lasts longer than a dialogue, hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_regime`, `mw_lock`, `mw_off`, `mw_on`, `mw_drizzle [on|off|now]`.

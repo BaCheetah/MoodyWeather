@@ -4,7 +4,7 @@
 -- (night fog that burns off in the morning, afternoon storms that build up, rare flash storms),
 -- blends every change softly and backs off whenever a quest holds the scene.
 --
--- How it works (measured facts: docs/findings-phase0.md):
+-- How it works (measured facts: docs/FINDINGS.md):
 --   * EnvironmentModule.BlendTimeOfDay(profile, blendGameSeconds, false), no RebuildClouds:
 --     soft change, clouds drift in (§1b). The cloud field is rebuilt later, once the player is
 --     indoors and cannot see the jump (§10).

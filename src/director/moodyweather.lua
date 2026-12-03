@@ -166,8 +166,10 @@ local REBUILD_INDOORS = true
 -- the engine's cloud map speed (wh_e_CloudMapSpeed, vanilla 56): at 56 a fair -> cloudy blend still looked
 -- fair half an hour after it ended, at 400 it reached the rebuilt look by the end of the blend. The cvar sets
 -- how fast the field reshapes, not how fast clouds visibly travel (MoodyBot findings, cloud map speed).
--- So it is raised from the start of each of our blends (ramp over `rampIn` of the blend) and eased back to
--- `base` over `tailH` game hours after the blend ends. false = never touch the cvar.
+-- So it is raised from the start of each of our blends (ramp over `rampIn` of the blend) and eased back over
+-- `tailH` game hours after the blend ends, to the value the cvar had before our first write (read from the game,
+-- so a user's or another mod's value wins; `base` = vanilla, only used if it cannot be read). Never lowered below
+-- that value. false = never touch the cvar.
 local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn = 0.15, holdH = 0.4, tailH = 0.5 }
 
 -- Where to start when the current weather is unknown (after a load or a quest scene).
@@ -321,6 +323,7 @@ local S = M.s
 -- S.drizzleOn    false = never drizzle (mw_drizzle off)
 -- S.blendStartAt world hours when our current blend started (cloud map boost)
 -- S.cmLast       last value we wrote to CLOUD_MAP.cvar (nil = untouched / back at base)
+-- S.cmBase       value of CLOUD_MAP.cvar before our first write (nil = not read yet)
 
 if S.enabled == nil then S.enabled = true end
 if S.drizzleOn == nil then S.drizzleOn = true end
@@ -495,37 +498,50 @@ local function nextFogRoll(now)
 	return t
 end
 
--- Cloud map speed: boost while a blend of ours runs, ease back to base afterwards.
+-- Cloud map speed: boost while a blend of ours runs, ease back to the value from before afterwards.
+-- The base is read while the cvar is not ours (S.cmLast == nil), i.e. before the first write of each boost.
+local function cmBase()
+	if not S.cmBase then
+		local ok, v = pcall(System.GetCVar, CLOUD_MAP.cvar)
+		S.cmBase = ok and tonumber(v) or CLOUD_MAP.base
+	end
+	return S.cmBase
+end
+
 local function cmWrite(v)
 	if S.cmLast and math.abs(S.cmLast - v) < 5 then return end
 	local ok = pcall(System.SetCVar, CLOUD_MAP.cvar, v)
 	if ok then S.cmLast = v end
 end
 
+-- Back to the base and let go: the next boost reads the base again.
 local function cmReset()
 	if CLOUD_MAP and S.cmLast then
-		pcall(System.SetCVar, CLOUD_MAP.cvar, CLOUD_MAP.base)
+		pcall(System.SetCVar, CLOUD_MAP.cvar, cmBase())
 		S.cmLast = nil
 	end
+	S.cmBase = nil
 end
 
 local function cmTick(now)
 	if not CLOUD_MAP or not S.blendStartAt or not S.blendEndsAt then return end
+	local base = cmBase()
 	local f
 	if now < S.blendEndsAt then
+		-- starts at 0 on the tick the blend starts: that is the ramp, not the end of the boost
 		local ramp = math.max(0.05, (S.blendEndsAt - S.blendStartAt) * CLOUD_MAP.rampIn)
 		f = math.min(1, math.max(0, (now - S.blendStartAt) / ramp))
 	elseif now < S.blendEndsAt + CLOUD_MAP.holdH then
 		f = 1 -- the cloud field lags the blend: keep the boost a while after it (MoodyBot findings section 8)
 	else
 		f = 1 - (now - S.blendEndsAt - CLOUD_MAP.holdH) / CLOUD_MAP.tailH
+		if f <= 0 then
+			cmReset()
+			S.blendStartAt = nil
+			return
+		end
 	end
-	if f <= 0 then
-		cmReset()
-		S.blendStartAt = nil
-		return
-	end
-	cmWrite(CLOUD_MAP.base + (CLOUD_MAP.boost - CLOUD_MAP.base) * f)
+	cmWrite(base + (math.max(CLOUD_MAP.boost, base) - base) * f)
 end
 
 -- Apply a profile now and schedule the next change after its blend + a hold
@@ -536,7 +552,13 @@ local function apply(name, blendH, reason, now, holdH, groupId)
 	local hold = holdH or holdFor(g, now + blendH)
 	-- a running drizzle ramps down first: the new profile may rain itself (no overlap, PLAN step 1)
 	dzEnd(now, "weather change")
-	if not blendTo(name, blendH) then return end
+	if not blendTo(name, blendH) then
+		-- try again later, not on every tick (the error would fill the log every few seconds)
+		S.queue = nil
+		S.nextChangeAt = now + 0.5
+		log("%s  next try %s", clock(now), clock(S.nextChangeAt))
+		return
+	end
 	local from = S.profile or "unknown"
 	S.profile, S.group = name, g.id
 	S.lastApplyAt = now
@@ -647,6 +669,10 @@ local function tick()
 			end
 			S.wasPaused, S.lastTick = true, now
 			S.pausedTicks = (S.pausedTicks or 0) + 1
+			-- longer than a dialogue = a quest scene: our drizzle must not rain into it (the scene's weather wins)
+			if (S.dz or S.dzLast ~= nil) and S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then
+				dzClear(now, "quest scene")
+			end
 			return
 		end
 		local jumped = S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick)

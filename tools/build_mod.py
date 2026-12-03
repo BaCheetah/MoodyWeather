@@ -42,7 +42,11 @@ def check_release(src, version):
 
 
 def make_zip(mod_id, dist, version):
-    path = os.path.join(REPO, 'dist', 'MoodyWeather-%s.zip' % version)
+    # '-unreleased' while CHANGELOG.md has changes after the release on top ('## Unreleased'): a dev build
+    # must never overwrite the zip of the released version
+    heads = [l.strip() for l in open(os.path.join(REPO, 'CHANGELOG.md'), encoding='utf-8') if l.startswith('## ')]
+    suffix = '' if heads and heads[0] == '## ' + version else '-unreleased'
+    path = os.path.join(REPO, 'dist', 'MoodyWeather-%s%s.zip' % (version, suffix))
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         for rel, name in RELEASE_DOCS:
             z.write(os.path.join(REPO, rel), name)

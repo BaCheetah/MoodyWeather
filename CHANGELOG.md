@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Clouds follow a weather change faster: while the weather blends, the cloud field reshapes quicker (the game's cloud map speed), then returns to the value it had before.
+- Drizzle stops as soon as a quest scene holds the time longer than a dialogue.
+- If the game refuses a weather change, the director tries again half a game hour later instead of every few seconds.
+
 ## 1.0.0
 First public release.
 - **Weather That Develops**:

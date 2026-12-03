@@ -140,6 +140,7 @@ The probe used to measure the weather system (`mwp_*` commands in [docs/](docs/)
 |---|---|
 | `src/director/` | MoodyWeather: `moodyweather.lua` (tuning tables at the top) + `mod.manifest` |
 | `tools/build_mod.py` | Pack, zip and install the director |
+| `tools/_moodykit/` | Shared build pipeline, a generated copy of the MoodySuite toolkit (edit it there, not here) |
 | `tools/weather_sim.py` | Monte-Carlo simulation of the director's tables |
 | `release/` | Readme shipped in the zip (as `MoodyWeather_README.txt`, next to `MoodyWeather_CHANGELOG.md`) |
 | `nexus/` | Nexus Mods description (BBCode) |

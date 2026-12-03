@@ -56,8 +56,9 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 - `tools/weather_sim.py` — simulates the director over ~2000 game days from the Lua tuning tables (GROUPS, NEXT, MOODS). Run after every tuning change.
 - `tools/build_mod.py director` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs. `director` also checks `VERSION` = `src/director/mod.manifest` `<version>` and a `## <VERSION>` section in `CHANGELOG.md`, and writes the release zip `dist\MoodyWeather-<VERSION>.zip` (`-<VERSION>-unreleased.zip` while `CHANGELOG.md` starts with `## Unreleased`, so a dev build never overwrites the released zip) (root: `MoodyWeather_README.txt` from `release/README.txt`, `MoodyWeather_CHANGELOG.md`, `Mods/moodyweather/`; users extract it into the game folder). The game folder comes from `--game` or the environment variable `KCD2_GAME`:
   ```powershell
-  python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install]
+  python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install] [--uninstall]
   ```
+- **Pipeline code**: `tools/_moodykit/luamod.py` is a generated copy of MoodySuite `moodykit/luamod.py` (`moody vendor`): change it there, never in the copy; `tools/build_mod.py` only lists the mods.
 - `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.1.0+ and MoodyClouds and start with the same disclaimer quote as MoodyRain's README / Nexus text.
 - `docs/` — plan and measured findings. `dist/`, `extract/`, `notes/` and `CLAUDE.local.md` are git-ignored.
 

@@ -113,3 +113,19 @@ The dawn/dusk orange under heavy cover survived v3's `Sun color` desaturation: t
 - v7: `EV Min` lowered at dawn/dusk under full cover. **No effect**, and neither had any EV op since v1: the game runs `r_HDREyeAdaptationMode 1`, which ignores `EV Min` / `EV Max` / `EV Auto compensation` (MoodyBot findings §13). The EV rows in the tables above did nothing; the changes that showed came from GI, sky light, sun, fog and cloud variables.
 - Next: exposure per weather through the director (`wh_r_ExposureBias`, measured to work) instead of the EV variables.
 
+## v8: dusk ends earlier (2026-12-03)
+In game, NPCs already greet with night lines while the clouds still glow deep red (shot at 21:57 under `semicloudy_clear`; `Calendar.IsNightTimeOfDay()` is true at 22:02). Vanilla keeps the clouds sunlit in red until ~22:15 although `Sun intensity` is ≈ 0 from 21:30, then switches to the night colours at 22:30.
+
+Lever probe (one lever per profile, 21:54, view A, 45 s settle so the eye adaptation catches up; mean sky RGB):
+| Lever (× 0.05 at 22 h) | Profile | Result |
+|---|---|---|
+| `Cloud shading: Sun light multiplier` (× 0.12) | all six | no visible change (22.8/4.5/1.8 ≈ v7) |
+| `Cloud shading: Sun custom color` desaturated to 0 | `cloudless_sunny` | red gone, but the clouds glow grey-white in the dark (11/8/6.5) |
+| `Volumetric clouds: Sun single / low-order / high-order scattering multiplier` | `cloudy_no_rain` | **clouds turn dark blue-grey**, thin red band on the horizon stays (6.7/2.5/4.0 → 3.1/1.9/3.7) |
+| `Volumetric clouds: Sky lighting multiplier` | `semicloudy_clear` | no visible change |
+| `Sky light: Sun intensity multiplier` | `summer_overcast` | no change at all |
+
+| Profiles | Change | Why |
+|---|---|---|
+| the 18 director profiles | `Volumetric clouds: Sun single / low-order / high-order scattering multiplier` × 1.0 at 21 h → × 0.45 at 21:30 → × 0.12 at 22 h → × 0.5 at 22:30 → × 1.0 from 23 h (moonlight unchanged) | The sunset peak stays at 20:30–21 h; by 21:45 the clouds are dark and only a dim horizon band is left (21:54 `cloudless_sunny` red 22.8 → 9.9). No light jump at 23 h. |
+

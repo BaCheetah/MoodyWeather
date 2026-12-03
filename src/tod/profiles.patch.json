@@ -1,5 +1,5 @@
 {
-  "_comment": "MoodyWeather TOD profile patch v7 (2026-12-03, overnight). Built with tools/tod.py from the installed game. Reasons per change: docs/tod-profiles.md.",
+  "_comment": "MoodyWeather TOD profile patch v8 (2026-12-03). Built with tools/tod.py from the installed game. Reasons per change: docs/tod-profiles.md.",
   "profiles": {
     "cloudless_sunny|cloudless_sunny_B|semicloudy_clear|semicloudy_clear_B|cloudy_no_rain|cloudy_no_rain_B": {
       "Volumetric fog 2: Fog layer density (bottom)": {
@@ -2578,6 +2578,104 @@
           [
             24,
             0.3
+          ]
+        ]
+      }
+    },
+    "cloudless_sunny|cloudless_sunny_B|semicloudy_clear|semicloudy_clear_B|cloudy_no_rain|cloudy_no_rain_B|cloudy_no_rain_C|summer_overcast|summer_overcast_B|summer_overcast_C|cloudy_frequent_showers|cloudy_frequent_showers_B|foggy_drizzly|foggy_drizzly_B|q_M48_foggy_no_rain|foggy_storm_no_rain|foggy_storm|foggy_storm_B": {
+      "Volumetric clouds: Sun single scattering multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            21,
+            1.0
+          ],
+          [
+            21.5,
+            0.45
+          ],
+          [
+            22,
+            0.12
+          ],
+          [
+            22.5,
+            0.5
+          ],
+          [
+            23,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Volumetric clouds: Sun low-order scattering multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            21,
+            1.0
+          ],
+          [
+            21.5,
+            0.45
+          ],
+          [
+            22,
+            0.12
+          ],
+          [
+            22.5,
+            0.5
+          ],
+          [
+            23,
+            1.0
+          ],
+          [
+            24,
+            1.0
+          ]
+        ]
+      },
+      "Volumetric clouds: Sun high-order scattering multiplier": {
+        "envelope": [
+          [
+            0,
+            1.0
+          ],
+          [
+            21,
+            1.0
+          ],
+          [
+            21.5,
+            0.45
+          ],
+          [
+            22,
+            0.12
+          ],
+          [
+            22.5,
+            0.5
+          ],
+          [
+            23,
+            1.0
+          ],
+          [
+            24,
+            1.0
           ]
         ]
       }

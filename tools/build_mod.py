@@ -6,7 +6,7 @@ Usage: python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-instal
             "## <VERSION>" section in CHANGELOG.md, and writes the release zip dist/MoodyWeather-<VERSION>.zip
             (-unreleased while CHANGELOG.md starts with "## Unreleased"; Nexus upload, extracted into the game folder)
   --uninstall removes the mod folder and its mod_order.txt line instead of building.
-  The MoodyWeatherProbe dev tool lives in the MoodyLab repo (github.com/BaCheetah/MoodyLab).
+  The MoodyProbe dev tool lives in the MoodyLab repo (github.com/BaCheetah/MoodyLab).
 The pipeline itself is tools/_moodykit/luamod.py (generated from the MoodySuite toolkit).
 """
 import os

@@ -133,7 +133,7 @@ python -I tools/weather_sim.py
 ```
 
 ### Dev tools (not released)
-The probe used to measure the weather system (`mwp_*` commands in [docs/](docs/)) and an A/B frame-time bench live in [MoodyLab](https://github.com/BaCheetah/MoodyLab). Not needed to play.
+The probe used to measure the weather system (`mp_*` commands; [docs/](docs/) quotes their old names `mwp_*`, which still work) and an A/B frame-time bench live in [MoodyLab](https://github.com/BaCheetah/MoodyLab). Not needed to play.
 
 ### Repository Layout
 | Path | Purpose |

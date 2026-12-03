@@ -15,7 +15,7 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 - Sister projects:
   - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0 recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.1.0+). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
   - **MoodyClouds** (`..\MoodyClouds`, 1.0.0): volumetric cloud shader (`Clouds.cfx`), engine pak, tuned on the vanilla weather profiles the director plays. Its A/B frame-time logger MoodyBench is in MoodyLab.
-  - **MoodyLab** (`..\MoodyLab`): dev tools, the MoodyWeather probe (`mwp_*`) and MoodyBench; never released.
+  - **MoodyLab** (`..\MoodyLab`): dev tools, the MoodyWeather probe (`mp_*`) and MoodyBench; never released.
 
 ## 1. Copyright
 - **Never commit Warhorse game files or extracts** (`mission_mission0.xml`, tables, scripts, `.cfx`, `.dds`, paks). Extracts for analysis go into `extract/` (git-ignored). Profile names, numbers and API names may be quoted in docs as facts.
@@ -23,7 +23,7 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 
 ## 2. Code style
 - Code, comments, docs and log lines in English.
-- Log tag `[MoodyWeather]` in `kcd.log` (the probe in MoodyLab logs `[MWProbe]`).
+- Log tag `[MoodyWeather]` in `kcd.log` (the probe in MoodyLab logs `[MoodyProbe]`).
 
 ## 3. Design principles (lessons from ERVWHDO; nothing of it is reused)
 ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-example:
@@ -52,7 +52,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 
 ## 6. Repo layout & build
 - `src/director/` — **MoodyWeather** director (`moodyweather.lua`): weather chain over profile groups, steered by hidden weather situations (REGIMES: high, warm front, cold front, rear side, inversion with grey fog days) and time-of-day moods (MOODS), plus a night fog roll, flash storms and passing storms (`passing` after `storm`), drizzle through the rain override on grey dry profiles (`DRIZZLE`: rolled per change by weather situation, ramped in and out, never overlapping engine rain, hands off when the game writes the override), a cloud rebuild once the player is indoors (`REBUILD_INDOORS`), a cloud map speed boost during its blends (`CLOUD_MAP`, back to the value read before the boost), drizzle cleared once a pause lasts longer than a dialogue, hourly re-apply to hold the profile, back-off on paused world time / time jumps, re-armed on `OnGameplayStarted`. Tuning tables at the top of the file. Console `mw_status`, `mw_set`, `mw_next`, `mw_regime`, `mw_lock`, `mw_off`, `mw_on`, `mw_drizzle [on|off|now]`.
-- **MoodyWeatherProbe** (dev tool, `mwp_*` commands quoted in `docs/`) and **MoodyBench** (A/B frame-time logger) live in the sister repo **MoodyLab** (`..\MoodyLab`, https://github.com/BaCheetah/MoodyLab), built there with its own `tools/build_mod.py <probe|bench|all>`. Command reference: its README.
+- **MoodyProbe** (dev tool, `mp_*`; `docs/` quotes the old `mwp_*` names, still aliases) and **MoodyBench** (A/B frame-time logger) live in the sister repo **MoodyLab** (`..\MoodyLab`, https://github.com/BaCheetah/MoodyLab), built there with its own `tools/build_mod.py <probe|bench|all>`. Command reference: its README.
 - `tools/weather_sim.py` — simulates the director over ~2000 game days from the Lua tuning tables (GROUPS, NEXT, MOODS). Run after every tuning change.
 - `tools/build_mod.py director` — packs `dist\<modid>\` and installs it into `<game>\Mods\<modid>` (+ `mod_order.txt`); refuses while `KingdomCome.exe` runs. `director` also checks `VERSION` = `src/director/mod.manifest` `<version>` and a `## <VERSION>` section in `CHANGELOG.md`, and writes the release zip `dist\MoodyWeather-<VERSION>.zip` (`-<VERSION>-unreleased.zip` while `CHANGELOG.md` starts with `## Unreleased`, so a dev build never overwrites the released zip) (root: `MoodyWeather_README.txt` from `release/README.txt`, `MoodyWeather_CHANGELOG.md`, `Mods/moodyweather/`; users extract it into the game folder). The game folder comes from `--game` or the environment variable `KCD2_GAME`:
   ```powershell

@@ -10,14 +10,16 @@ All three work on their own.
 INSTALL
   1. Extract this zip into your KCD2 game folder (the folder that contains Bin, Data and Mods),
      e.g. ...\steamapps\common\KingdomComeDeliverance2
-     -> the mod ends up in Mods\moodyweather\ (mod.manifest + Data\moodyweather.pak)
+     -> everything lands in Mods\moodyweather\ (mod.manifest, Data\moodyweather.pak, this README.txt
+        and CHANGELOG.md). Nothing is added to the game folder itself.
   2. Open Mods\mod_order.txt with Notepad (create it if it does not exist) and add this line:
          moodyweather
   3. Start the game and load a save. The first weather change comes within 0.5-2 game hours.
-     A save made with MoodyWeather 1.1+ keeps the weather plan and continues it.
+     A save made with MoodyWeather keeps the weather plan and continues it.
 
 UNINSTALL
-  Delete the folder Mods\moodyweather and remove its line from Mods\mod_order.txt.
+  Delete the folder Mods\moodyweather (that removes every file of the mod) and remove its line
+  from Mods\mod_order.txt.
   MoodyWeather changes no settings: vanilla weather simply takes over again at its next change.
   The few numbers it keeps in your saves (its weather plan) are ignored by the game.
   Safe to add or remove in the middle of a playthrough.

@@ -19,23 +19,25 @@ MoodyWeather is a weather director: a small Lua mod that picks and blends the ga
 [*][b]Weather that develops[/b] - clear, fair, cloudy, overcast, showers, storm and back, mostly one step at a time, never from a clear sky straight into a storm.
 [*][b]Soft changes[/b] - every change blends over one to two game hours; clouds drift in.
 [*][b]Storms with a build-up[/b] - a dark, windy sky before the rain, and a passing storm sky while the rain dies out.
+[*][b]Clouds follow at once[/b] - while the director runs the weather, the game's local cloud map takes on the current weather everywhere, which also removes ribbed cloud walls near the horizon.
 [*][b]Weather situations[/b] - a hidden high, warm front, cold front, rear side or grey fog day steers the weather for half a day to two days, like the pressure systems of central Europe.
 [*][b]Daily rhythm[/b] - fog on calm nights that burns off in the morning, afternoon storms, quieter nights, evenings that clear up, and rare afternoon flash storms.
 [*][b]Drizzle on grey days[/b] - light rain under grey skies, ramped in and out softly, never overlapping the game's own rain (shown as fine drizzle with MoodyRain 1.1.0+).
 [*][b]Quest weather wins[/b] - in quest scenes, after cutscenes and fast travel the director waits and touches nothing.
 [*][b]Picks up where it left off[/b] - a save keeps the director's weather plan, so loading it continues the same weather.
+[*][b]Rain through the menus[/b] - rain and drizzle are back at once after the map, inventory or journal.
 [*][b]Clean & light[/b] - no -devmode, no helper mods, no graphics or quality settings touched. Clouds are rebuilt only while you are indoors, where the jump cannot be seen.
 [/list][/color][/size]
 
 [size=4][b]Installation[/b][/size]
 [size=3][color=#D4D4D8][list=1]
-[*]Extract the zip into your game folder (the one containing [i]Bin[/i], [i]Data[/i] and [i]Mods[/i]). The mod ends up in [i]Mods\moodyweather[/i].
+[*]Extract the zip into your game folder (the one containing [i]Bin[/i], [i]Data[/i] and [i]Mods[/i]). Everything, readme and changelog included, lands in [i]Mods\moodyweather[/i]; nothing is added to the game folder itself.
 [*]Open [i]Mods\mod_order.txt[/i] in Notepad (create it if it does not exist) and add the line [b]moodyweather[/b].
 [*]Start the game and load a save. The first weather change comes within 0.5-2 game hours.
 [/list][/color][/size]
 
 [size=4][b]Uninstall[/b][/size]
-[size=3][color=#D4D4D8]Delete [i]Mods\moodyweather[/i] and remove its line from [i]mod_order.txt[/i]. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.[/color][/size]
+[size=3][color=#D4D4D8]Delete [i]Mods\moodyweather[/i] (that removes every file of the mod) and remove its line from [i]mod_order.txt[/i]. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.[/color][/size]
 
 [size=4][b]Console Commands[/b][/size]
 [size=3][color=#D4D4D8]Optional, open the console with ~. Every decision is logged to [i]kcd.log[/i] with the tag [MoodyWeather].

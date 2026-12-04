@@ -184,7 +184,7 @@ local REBUILD_INDOORS = true
 -- Cloud map speed during blends. Without a rebuild the cloud field reshapes toward the new profile only at
 -- the engine's cloud map speed (wh_e_CloudMapSpeed, vanilla 56): at 56 a fair -> cloudy blend still looked
 -- fair half an hour after it ended, at 400 it reached the rebuilt look by the end of the blend. The cvar sets
--- how fast the field reshapes, not how fast clouds visibly travel (MoodyBot findings, cloud map speed).
+-- how fast the field reshapes, not how fast clouds visibly travel (docs/FINDINGS.md section 19).
 -- So it is raised from the start of each of our blends (ramp over `rampIn` of the blend) and eased back over
 -- `tailH` game hours after the blend ends, to the value the cvar had before our first write (read from the game,
 -- so a user's or another mod's value wins; `base` = vanilla, only used if it cannot be read). Never lowered below
@@ -679,7 +679,7 @@ local function cmTick(now)
 		local ramp = math.max(0.05, (S.blendEndsAt - S.blendStartAt) * CLOUD_MAP.rampIn)
 		f = math.min(1, math.max(0, (now - S.blendStartAt) / ramp))
 	elseif now < S.blendEndsAt + CLOUD_MAP.holdH then
-		f = 1 -- the cloud field lags the blend: keep the boost a while after it (MoodyBot findings section 8)
+		f = 1 -- the cloud field lags the blend: keep the boost a while after it (docs/FINDINGS.md section 19)
 	else
 		f = 1 - (now - S.blendEndsAt - CLOUD_MAP.holdH) / CLOUD_MAP.tailH
 		if f <= 0 then

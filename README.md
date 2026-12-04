@@ -25,6 +25,7 @@ Vanilla picks a new weather profile at random every few game hours, each roll in
 - A chain over the game's own weather profiles: **clear → fair → cloudy → overcast → showers → storm** and back, mostly one step at a time, never from a clear sky straight into a storm.
 - Every change **blends softly** over one to two game hours; clouds drift in.
 - **Storms build up** under a dark, windy sky before the rain starts, and **pass** through the same dark sky while the rain dies out.
+- **Clouds follow at once**: while the director runs the weather, the game's local cloud map takes on the current weather everywhere. This also removes the ribbed cloud "walls" with stepped tops the map can leave near the horizon. Quests and `mw_off` get the game's own behaviour back.
 
 ### 2. Weather Situations
 A hidden large-scale weather situation steers the chain for half a day to two days, like the pressure systems of central Europe:
@@ -43,6 +44,7 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 - Light rain under grey skies that have no rain of their own, mostly in warm fronts and on the rear side.
 - It ramps in and out softly and never overlaps the game's own rain.
 - With **MoodyRain 1.1.0+** it shows as fine, sparse drizzle.
+- Rain and drizzle are back at once after the map, inventory or journal (the game clears the rain while a menu is open).
 
 ### 5. Quest Weather Wins
 - In quest scenes, after cutscenes and after fast travel the director waits and does not touch the weather, including rain a quest sets itself.
@@ -57,11 +59,11 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 
 ## Installation
 
-1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). The mod ends up in `Mods\moodyweather\`.
+1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). Everything, readme and changelog included, lands in `Mods\moodyweather\`; nothing is added to the game folder itself.
 2. Open `Mods\mod_order.txt` in Notepad (create it if it does not exist) and add the line `moodyweather`.
-3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather 1.1+ continues its own weather plan).
+3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather continues its own weather plan).
 
-**Uninstall**: delete `Mods\moodyweather` and remove its line from `mod_order.txt`. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.
+**Uninstall**: delete `Mods\moodyweather` (that removes every file of the mod) and remove its line from `mod_order.txt`. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.
 
 ---
 
@@ -111,7 +113,7 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 ## Known Limits
 
 - **Drizzle sound**: the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound (it cannot be changed from a Lua mod).
-- A save made without MoodyWeather (or with 1.0) holds no weather plan: after loading it the director continues from whatever weather is there with a fresh weather situation.
+- A save made without MoodyWeather holds no weather plan: after loading it the director continues from whatever weather is there with a fresh weather situation.
 - A planned drizzle and a running flash storm are not kept in the save: after a load the weather plan goes on without them.
 
 ---
@@ -141,9 +143,10 @@ The probe used to measure the weather system (`mp_*` commands; [docs/](docs/) qu
 | Path | Purpose |
 |---|---|
 | `src/director/` | MoodyWeather: `moodyweather.lua` (tuning tables at the top) + `mod.manifest` |
+| `src/tod/`, `tools/tod.py` | Experimental, not released: weather profile curve patch as a separate override mod ([docs/tod-profiles.md](docs/tod-profiles.md)) |
 | `tools/build_mod.py` | Pack, zip and install the director |
 | `tools/_moodykit/` | Shared build pipeline, a generated copy of the MoodySuite toolkit (edit it there, not here) |
 | `tools/weather_sim.py` | Monte-Carlo simulation of the director's tables |
-| `release/` | Readme shipped in the zip (as `MoodyWeather_README.txt`, next to `MoodyWeather_CHANGELOG.md`) |
+| `release/` | Readme shipped in the zip (as `Mods/moodyweather/README.txt`, next to `CHANGELOG.md`) |
 | `nexus/` | Nexus Mods description (BBCode) |
 | `docs/` | Plan and measured findings |

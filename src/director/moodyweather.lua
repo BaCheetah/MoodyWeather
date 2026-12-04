@@ -14,6 +14,8 @@
 --     Then we touch nothing and wait a while afterwards. Dialogues pause it too, but only for
 --     seconds: a pause up to SHORT_PAUSE_S keeps our profile and schedule.
 --   * Timers die when a save is loaded (§1d): re-armed on every OnGameplayStarted.
+--   * The state (profile, situation, schedule) rides along in the save as game script globals (§23, SAVE):
+--     a load continues the weather the director had at that save instead of starting from "unknown".
 --
 --   * Drizzle: light rain through the engine's rain override on grey profiles without rain (DRIZZLE).
 --   * The player menu zeroes the rain override while open; the current rain is held over it, so rain
@@ -204,6 +206,23 @@ local START_DRY = { fair = 3, cloudy = 4, overcast = 1.5 }
 local START_WET = { overcast = 1, showers = 3, brewing = 1 }
 local WET_RAIN = 0.3            -- rain intensity above which "unknown" counts as wet
 
+-- Director state kept in the save (findings §23). The engine restores the active weather profile on a load
+-- by itself, but not what the director knows about it. Game script globals (Variables.SetGlobal) with our own
+-- names are saved in the .whs and hold numbers only, so names are stored as an index into these lists.
+-- APPEND ONLY: a save holds the index, so never reorder or remove an entry (a new profile goes at the end).
+-- Globals: mw_v (format), mw_prof, mw_grp, mw_reg (index, 0 = none), mw_regend, mw_next, mw_blend,
+-- mw_rain (world hours, 0 = none). A save without them (older version, mod newly installed) reads 0 = unknown.
+-- false = never write or read them.
+local SAVE = {
+	version = 1,
+	profiles = { "cloudless_sunny", "cloudless_sunny_B", "semicloudy_clear", "semicloudy_clear_B", "foggy_drizzly",
+		"foggy_drizzly_B", "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast",
+		"summer_overcast_B", "summer_overcast_C", "cloudy_frequent_showers", "cloudy_frequent_showers_B",
+		"foggy_storm_no_rain", "foggy_storm", "foggy_storm_B", "q_M48_foggy_no_rain" },
+	groups = { "clear", "fair", "mist", "cloudy", "overcast", "showers", "brewing", "storm", "passing", "fogday" },
+	regimes = { "high", "warm", "cold", "rear", "inversion" },
+}
+
 local TICK_MS = 5000            -- real-time poll; all decisions are in game hours
 local REAPPLY_H = 1             -- re-apply the active profile this often (findings §1f)
 local MAX_BLEND_H = 2           -- cap, stays below the shortest vanilla blend+hold (2.5 h)
@@ -380,6 +399,7 @@ local S = M.s
 -- S.menuHold     rain value we wrote to RAIN_CVAR for the menu (nil = none)
 -- S.menuSeq      counter that cancels a pending menu release
 -- S.menuStale    ticks with the menu taken as open but without the menu's override 0
+-- S.saved        values last written to the save globals (SAVE), reset on every load
 
 if S.enabled == nil then S.enabled = true end
 if S.drizzleOn == nil then S.drizzleOn = true end
@@ -769,6 +789,93 @@ local function fogRoll(now)
 		string.format("night fog%s, chance %.0f%%", wet and " on wet ground" or "", chance * 100), now)
 end
 
+----------------------------------------------------------------------------------------------
+-- State in the save (SAVE)
+----------------------------------------------------------------------------------------------
+
+local SAVE_IX = {}
+if SAVE then
+	for _, list in ipairs({ "profiles", "groups", "regimes" }) do
+		SAVE_IX[list] = {}
+		for i, n in ipairs(SAVE[list]) do SAVE_IX[list][n] = i end
+	end
+end
+
+local function getGlobal(name)
+	local ok, v = call(Variables and Variables.GetGlobal, name)
+	return ok and tonumber(v) or 0
+end
+
+-- Write the state to the game's script globals, only the values that changed since the last write.
+-- Called after every decision: a save made at any moment holds the state of that moment.
+local function persist()
+	if not SAVE then return end
+	local cur = {
+		mw_v = SAVE.version,
+		mw_prof = S.profile and SAVE_IX.profiles[S.profile] or 0,
+		mw_grp = S.profile and SAVE_IX.groups[S.group] or 0,
+		mw_reg = S.regime and SAVE_IX.regimes[S.regime] or 0,
+		mw_regend = S.regime and S.regimeEndsAt or 0,
+		mw_next = S.nextChangeAt or 0,
+		mw_blend = S.blendEndsAt or 0,
+		mw_rain = S.lastRainAt or 0,
+	}
+	S.saved = S.saved or {}
+	for k, v in pairs(cur) do
+		if S.saved[k] == nil or math.abs(S.saved[k] - v) > 0.001 then
+			local ok = call(Variables and Variables.SetGlobal, k, v)
+			if ok then S.saved[k] = v end
+		end
+	end
+end
+
+-- Read the state the loaded save holds. The situation comes back whenever it is there; the profile only
+-- when its schedule fits the save's clock (a save made right after a time jump, before the director saw it,
+-- holds a stale schedule). Returns a short text for the log, nil = nothing usable (state stays unknown).
+local function restore(now)
+	S.saved = {} -- the globals now hold the save's values, not our last writes
+	if not SAVE or not now or getGlobal("mw_v") ~= SAVE.version then return nil end
+	local got = {}
+	local reg, regEnd = SAVE.regimes[getGlobal("mw_reg")], getGlobal("mw_regend")
+	if reg and REGIME_BY_ID[reg] and regEnd > 0 then
+		-- an end already passed: the first tick moves the situation on as usual
+		S.regime, S.regimeEndsAt = reg, regEnd
+		got[#got + 1] = "situation " .. reg
+	end
+	local lastRain = getGlobal("mw_rain")
+	if lastRain > 0 and lastRain <= now then S.lastRainAt = lastRain end
+	local name, grp = SAVE.profiles[getGlobal("mw_prof")], SAVE.groups[getGlobal("mw_grp")]
+	local nextAt, blendEnd = getGlobal("mw_next"), getGlobal("mw_blend")
+	if name and PROFILE[name] and grp and GROUP_BY_ID[grp]
+		and nextAt >= now - JUMP_H and nextAt - now <= MAX_HOLD_H + MAX_BLEND_H + 1 then
+		S.profile, S.group, S.nextChangeAt = name, grp, nextAt
+		S.blendEndsAt = blendEnd > 0 and math.min(blendEnd, now + MAX_BLEND_H) or now
+		if now < S.blendEndsAt and not timePaused() then
+			-- saved during a blend: blend on to the same profile for the rest of it
+			blendTo(name, S.blendEndsAt - now)
+			S.blendStartAt, S.lastApplyAt = now, now
+		else
+			-- re-apply on the first tick: resets vanilla's hold timer and makes sure the profile is ours
+			S.lastApplyAt = now - REAPPLY_H
+		end
+		got[#got + 1] = string.format("%s (%s)", name, grp)
+	end
+	if #got == 0 then return nil end
+	return table.concat(got, ", ")
+end
+
+if SAVE then
+	for n in pairs(PROFILE) do
+		if not SAVE_IX.profiles[n] then log("ERROR: profile %s missing in SAVE.profiles", n) end
+	end
+	for id in pairs(GROUP_BY_ID) do
+		if not SAVE_IX.groups[id] then log("ERROR: group %s missing in SAVE.groups", id) end
+	end
+	for id in pairs(REGIME_BY_ID) do
+		if not SAVE_IX.regimes[id] then log("ERROR: situation %s missing in SAVE.regimes", id) end
+	end
+end
+
 -- Let go of our profile and wait: the weather now belongs to a quest (or vanilla).
 local function backOff(now, why, waitRange)
 	dzClear(now, "back off")
@@ -861,6 +968,7 @@ local function tick()
 		if not S.menuHold then dzTick(now) end
 		if S.backoff then muRelease() else muHold() end
 		cmTick(now)
+		persist()
 	end)
 	if not ok then log("ERROR in tick: %s", tostring(err)) end
 	S.timer = Script.SetTimer(TICK_MS, tick)
@@ -881,12 +989,14 @@ function M:OnGameplayStarted()
 	cmReset()
 	S.blendStartAt = nil
 	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
-	S.regime, S.regimeEndsAt, S.lastRainAt = nil, nil, nil
+	S.regime, S.regimeEndsAt, S.lastRainAt, S.nextChangeAt, S.blendEndsAt = nil, nil, nil, nil, nil
+	local restored = S.enabled and restore(now) or nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
-	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
+	if not S.profile then S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil end
 	startTimer()
-	log("gameplay started (%s), director %s, first change %s",
-		clock(now), S.enabled and "on" or "off", clock(S.nextChangeAt))
+	log("gameplay started (%s), director %s", clock(now), S.enabled and "on" or "off")
+	if restored then log("  from the save: %s", restored) end
+	log("  next change %s", clock(S.nextChangeAt))
 end
 
 ----------------------------------------------------------------------------------------------
@@ -938,12 +1048,14 @@ function M.SetLine(line)
 	local now = worldHours()
 	if not now then log("mw_set: no game time yet"); return end
 	apply(name, math.max(0, blendH or PROFILE[name].blend), "mw_set", now)
+	persist()
 end
 
 function M.Next()
 	local now = worldHours()
 	if not now then return end
 	change(now, "mw_next")
+	persist()
 end
 
 function M.Regime(line)
@@ -954,6 +1066,7 @@ function M.Regime(line)
 		return
 	end
 	setRegime(id, now, "mw_regime")
+	persist()
 end
 
 function M.Lock(line)
@@ -969,6 +1082,7 @@ function M.Off()
 	muRelease()
 	S.blendStartAt = nil
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
+	persist() -- a save made while off holds no profile of ours
 	log("off: vanilla runs the weather again (it changes at its next hold timeout)")
 end
 

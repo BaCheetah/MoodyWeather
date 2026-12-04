@@ -14,11 +14,13 @@ INSTALL
   2. Open Mods\mod_order.txt with Notepad (create it if it does not exist) and add this line:
          moodyweather
   3. Start the game and load a save. The first weather change comes within 0.5-2 game hours.
+     A save made with MoodyWeather 1.1+ keeps the weather plan and continues it.
 
 UNINSTALL
   Delete the folder Mods\moodyweather and remove its line from Mods\mod_order.txt.
-  MoodyWeather stores nothing in your saves and changes no settings: vanilla weather simply
-  takes over again at its next change. Safe to add or remove in the middle of a playthrough.
+  MoodyWeather changes no settings: vanilla weather simply takes over again at its next change.
+  The few numbers it keeps in your saves (its weather plan) are ignored by the game.
+  Safe to add or remove in the middle of a playthrough.
 
 CONSOLE (optional, open with ~)
   mw_status                 what the director is doing (weather, situation, next change, drizzle)

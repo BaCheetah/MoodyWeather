@@ -48,7 +48,8 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 - In quest scenes, after cutscenes and after fast travel the director waits and does not touch the weather, including rain a quest sets itself.
 
 ### 6. Clean & Light
-- No `-devmode`, no helper mods, no save data, **no graphics or quality settings touched**.
+- No `-devmode`, no helper mods, **no graphics or quality settings touched**.
+- **Picks up where it left off**: a save keeps the director's weather plan (a few numbers: the weather, the weather situation, the next change), so loading a save continues the same weather.
 - Checks every few real seconds, works in game hours, and holds its weather by re-applying it once per game hour.
 - Clouds are rebuilt to match the weather only while you are **indoors**, where the jump cannot be seen.
 
@@ -58,9 +59,9 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 
 1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). The mod ends up in `Mods\moodyweather\`.
 2. Open `Mods\mod_order.txt` in Notepad (create it if it does not exist) and add the line `moodyweather`.
-3. Start the game and load a save. The first weather change comes within 0.5–2 game hours.
+3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather 1.1+ continues its own weather plan).
 
-**Uninstall**: delete `Mods\moodyweather` and remove its line from `mod_order.txt`. MoodyWeather stores nothing in your saves and changes no settings, so vanilla weather simply takes over again at its next change. Safe to add or remove mid-playthrough.
+**Uninstall**: delete `Mods\moodyweather` and remove its line from `mod_order.txt`. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.
 
 ---
 
@@ -110,7 +111,8 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 ## Known Limits
 
 - **Drizzle sound**: the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound (it cannot be changed from a Lua mod).
-- After loading a save the director does not know the current weather (the game has no getter for it): it continues from whatever is there with a fresh weather situation.
+- A save made without MoodyWeather (or with 1.0) holds no weather plan: after loading it the director continues from whatever weather is there with a fresh weather situation.
+- A planned drizzle and a running flash storm are not kept in the save: after a load the weather plan goes on without them.
 
 ---
 

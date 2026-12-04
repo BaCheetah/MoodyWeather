@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Weather kept in the save**: a save now holds the director's weather plan (weather, weather situation, next change), so loading it continues the same weather instead of starting over with a fresh situation. Saves made during a weather change finish that change after loading. Older saves start as before.
 - Rain and its sound are back at once after the map, inventory or journal instead of rebuilding over several seconds (the game clears the rain while the menu is open).
 - A drizzle running while the menu is open no longer gets stuck after it.
 - Clouds follow a weather change at once: while the director runs the weather, the game's local cloud map takes on the current weather everywhere. This also removes the ribbed cloud "walls" with stepped tops that the map could leave near the horizon, most of all in time-lapses. Quests and `mw_off` get the game's own behaviour back. (The cloud map speed boost during blends stays as a fallback.)

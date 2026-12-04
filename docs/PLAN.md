@@ -69,7 +69,7 @@ Goal: a separate mod `moodyweather` (`Scripts/Mods/moodyweather.lua`, tag `[Mood
 - Open questions for play testing: do changes come too often/rarely, are storms too short (1.5–3 h), does clear weather last long enough, do the 1–2 h blends feel right?
 
 ### Not in the MVP
-- Persistence across saves (decided: none; after a load we continue from "unknown").
+- Persistence across saves (decided: none; after a load we continue from "unknown"). Superseded 2026-12-04: state kept in the save, see Open decisions.
 - Time-of-day and seasonal bias (misty mornings, afternoon storms) → Phase 2.
 - Per-level tables: all three levels share the same profiles (findings §4).
 
@@ -239,5 +239,5 @@ Built (0.6.0, first in-game test passed, findings §16; still open: natural driz
 
 ## Open decisions
 - Repo: MoodyWeather separate, MoodyRain stays independent (current).
-- Persistence: none in the MVP (continue from "unknown" after a load); optional kcd2db later.
+- Persistence: built 2026-12-04 (`SAVE` in the director): profile, group, weather situation and schedule as game script globals `mw_*` in the save, numbers only (findings §22/§23). A load restores them; a save mid-blend blends on for the rest. Not kept: drizzle plan, flash storm queue, fog roll time, `mw_off`/`mw_lock`/`mw_drizzle` (per session). kcd2db not needed.
 - UI: console first, menu maybe later.

@@ -23,7 +23,8 @@ MoodyWeather is a weather director: a small Lua mod that picks and blends the ga
 [*][b]Daily rhythm[/b] - fog on calm nights that burns off in the morning, afternoon storms, quieter nights, evenings that clear up, and rare afternoon flash storms.
 [*][b]Drizzle on grey days[/b] - light rain under grey skies, ramped in and out softly, never overlapping the game's own rain (shown as fine drizzle with MoodyRain 1.1.0+).
 [*][b]Quest weather wins[/b] - in quest scenes, after cutscenes and fast travel the director waits and touches nothing.
-[*][b]Clean & light[/b] - no -devmode, no helper mods, no save data, no graphics or quality settings touched. Clouds are rebuilt only while you are indoors, where the jump cannot be seen.
+[*][b]Picks up where it left off[/b] - a save keeps the director's weather plan, so loading it continues the same weather.
+[*][b]Clean & light[/b] - no -devmode, no helper mods, no graphics or quality settings touched. Clouds are rebuilt only while you are indoors, where the jump cannot be seen.
 [/list][/color][/size]
 
 [size=4][b]Installation[/b][/size]
@@ -34,7 +35,7 @@ MoodyWeather is a weather director: a small Lua mod that picks and blends the ga
 [/list][/color][/size]
 
 [size=4][b]Uninstall[/b][/size]
-[size=3][color=#D4D4D8]Delete [i]Mods\moodyweather[/i] and remove its line from [i]mod_order.txt[/i]. MoodyWeather stores nothing in your saves and changes no settings, so vanilla weather simply takes over again at its next change. Safe to add or remove mid-playthrough.[/color][/size]
+[size=3][color=#D4D4D8]Delete [i]Mods\moodyweather[/i] and remove its line from [i]mod_order.txt[/i]. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.[/color][/size]
 
 [size=4][b]Console Commands[/b][/size]
 [size=3][color=#D4D4D8]Optional, open the console with ~. Every decision is logged to [i]kcd.log[/i] with the tag [MoodyWeather].

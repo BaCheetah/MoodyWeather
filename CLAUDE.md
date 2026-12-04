@@ -69,6 +69,6 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 - ERV values and curves are not used anywhere in this repo. Own colour grading is the separate project **MoodyLUT**.
 
 ## 8. Versions & releases
-- **Last released version / tag**: 1.0.0, not on Nexus yet (prepared 2026-12-04; Nexus upload together with MoodyRain 1.1.0 and MoodyClouds 1.0.0). The tag `v1.0.0` and its GitHub release (source only, 2026-12-02) predate the final 1.0.0, which adds the weather plan in the save, the uniform cloud map, the menu rain fixes and the tidy zip layout: on release move the tag to the release commit and update the GitHub release notes.
+- **Last released version / tag**: 1.0.0 / `v1.0.0` (tag and GitHub release 2026-12-04 on the release commit; Nexus upload by the user, together with MoodyRain 1.1.0 and MoodyClouds 1.0.0). GitHub repo recreated 2026-12-04.
 - **Version bump checklist**: `VERSION`, `<version>` in `src/director/mod.manifest`, `CHANGELOG.md` (new `## X.Y.Z` at the top), `README.md` / `release/README.txt` / `nexus/description.bbcode` (features, commands), rebuild (`build_mod.py director` refuses a mismatch).
 - **Releases**: tag `vX.Y.Z`, title `vX.Y.Z — <Feature 1>, <Feature 2> & <Feature 3>`, notes = bullet list of all changes since the last release. GitHub release = source only (link to Nexus); the mirror carries the tag but not the release, so create the release on GitHub after the push (`gh release create vX.Y.Z -R BaCheetah/MoodyWeather --verify-tag`); upload `dist\MoodyWeather-X.Y.Z.zip` to Nexus.

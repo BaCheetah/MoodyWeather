@@ -6,7 +6,7 @@
 
 **MoodyWeather** is a weather director: a small Lua mod that picks and blends the game's own weather profiles so the weather develops like real weather. Clouds thicken before the rain, storms build up and pass, fog forms on calm nights and burns off in the morning, and some days just stay grey and drizzly. No `-devmode`, no helper mods, no graphics settings touched, and quest weather always wins.
 
-> **Best together with [MoodyRain](https://github.com/BaCheetah/MoodyRain)** (procedural rain drops, 1.1.0 or newer: draws the drizzle as fine, sparse rain) and **[MoodyClouds](https://github.com/BaCheetah/MoodyClouds)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
+> **Best together with [MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** (procedural rain drops, 1.1.0 or newer: draws the drizzle as fine, sparse rain) and **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
 
 ---
 
@@ -59,7 +59,7 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 
 ## Installation
 
-1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). Everything, readme and changelog included, lands in `Mods\moodyweather\`; nothing is added to the game folder itself.
+1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). Everything, readme and changelog included, lands in `Mods\moodyweather\`; nothing is added to the game folder itself.
 2. Open `Mods\mod_order.txt` in Notepad (create it if it does not exist) and add the line `moodyweather`.
 3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather continues its own weather plan).
 
@@ -93,7 +93,7 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 | | |
 |---|---|
 | GPU | NVIDIA GeForce RTX 5070 Ti |
-| Resolution | 2560 × 1440, DLSS upscaling + DLSS Frame Generation (via the *KCD2 Frame Generation* mod) |
+| Resolution | 2560 × 1440, DLSS upscaling + DLSS Frame Generation (via [KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored) |
 | Game | KCD2 1.5.6 |
 
 ---
@@ -102,9 +102,9 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 
 | Mod | Why | Notes |
 |---|---|---|
-| **[MoodyRain](https://github.com/BaCheetah/MoodyRain)** (sister mod, 1.1.0+) | Procedural rain drops; draws the director's drizzle as fine, sparse rain and every rain with depth | Engine pak (rain shader), no conflict. |
-| **[MoodyClouds](https://github.com/BaCheetah/MoodyClouds)** (sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
-| **KCD2 Frame Generation** (DLSS 4 / Frame Generation) | FPS headroom for the heavier clouds and rain of the sister mods | No conflict. |
+| **[MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** ([source](https://github.com/BaCheetah/MoodyRain), sister mod, 1.1.0+) | Procedural rain drops; draws the director's drizzle as fine, sparse rain and every rain with depth | Engine pak (rain shader), no conflict. |
+| **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** ([source](https://github.com/BaCheetah/MoodyClouds), sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
+| **[KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored** (DLSS 4 frame generation) | FPS headroom for the heavier clouds and rain of the sister mods | No conflict. |
 
 **Not compatible**: other mods that run the weather (switch or hold weather profiles, or set the rain intensity override). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
 

@@ -189,6 +189,16 @@ local REBUILD_INDOORS = true
 -- that value. false = never touch the cvar.
 local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn = 0.15, holdH = 0.4, tailH = 0.5 }
 
+-- Uniform local cloud map. The engine keeps a map of local cloud values (cloudiness, edge, turbulence, base) that
+-- takes on new values only at its rim and scrolls them inward at the cloud map speed, not with the clouds. Its
+-- edges show as ribbed cloud "walls" with stepped tops, strongest at high time ratios (MoodyClouds findings §9).
+-- wh_r_VolumetricCloudsMapOverride 1 makes the whole map follow the current weather every frame: the walls are
+-- gone, and the field follows our blends at once (no frame cost; the CLOUD_MAP boost then has nothing to do).
+-- Held while the director runs its own weather; on back-off, quest scenes and mw_off it goes back to the value
+-- read before. false = never touch the cvar.
+-- `base` (vanilla) is restored when the cvar already read 1 before we held it (a bot run that set it).
+local MAP_UNIFORM = { cvar = "wh_r_VolumetricCloudsMapOverride", value = 1, base = 0 }
+
 -- Where to start when the current weather is unknown (after a load or a quest scene).
 local START_DRY = { fair = 3, cloudy = 4, overcast = 1.5 }
 local START_WET = { overcast = 1, showers = 3, brewing = 1 }
@@ -365,6 +375,7 @@ local S = M.s
 -- S.blendStartAt world hours when our current blend started (cloud map boost)
 -- S.cmLast       last value we wrote to CLOUD_MAP.cvar (nil = untouched / back at base)
 -- S.cmBase       value of CLOUD_MAP.cvar before our first write (nil = not read yet)
+-- S.muBase       value of MAP_UNIFORM.cvar before we set it (nil = the map is not held by us)
 -- S.menu         set of open player menu elements (MENU_RAIN)
 -- S.menuHold     rain value we wrote to RAIN_CVAR for the menu (nil = none)
 -- S.menuSeq      counter that cancels a pending menu release
@@ -613,8 +624,34 @@ local function cmReset()
 	S.cmBase = nil
 end
 
+-- Uniform cloud map: hold it while the director runs its own weather.
+local function muHold()
+	if not MAP_UNIFORM or S.muBase ~= nil then return end
+	local ok, v = pcall(System.GetCVar, MAP_UNIFORM.cvar)
+	if not ok or tonumber(v) == nil then return end
+	local base = tonumber(v) == MAP_UNIFORM.value and MAP_UNIFORM.base or tonumber(v)
+	if pcall(System.SetCVar, MAP_UNIFORM.cvar, MAP_UNIFORM.value) then
+		S.muBase = base
+		log("cloud map uniform (was %s)", tostring(v))
+	end
+end
+
+-- Back to the value from before, but only if the cvar still holds ours (another tool may have taken it over).
+local function muRelease()
+	if S.muBase == nil then return end
+	local ok, v = pcall(System.GetCVar, MAP_UNIFORM.cvar)
+	if ok and tonumber(v) == MAP_UNIFORM.value then pcall(System.SetCVar, MAP_UNIFORM.cvar, S.muBase) end
+	log("cloud map back to %s", tostring(S.muBase))
+	S.muBase = nil
+end
+
 local function cmTick(now)
 	if not CLOUD_MAP or not S.blendStartAt or not S.blendEndsAt then return end
+	if S.muBase ~= nil then
+		-- the uniform map already follows the blend: no boost needed
+		cmReset()
+		return
+	end
 	local base = cmBase()
 	local f
 	if now < S.blendEndsAt then
@@ -735,6 +772,7 @@ end
 -- Let go of our profile and wait: the weather now belongs to a quest (or vanilla).
 local function backOff(now, why, waitRange)
 	dzClear(now, "back off")
+	muRelease()
 	S.profile, S.queue = nil, nil
 	S.fogRollAt = nextFogRoll(now)
 	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
@@ -777,6 +815,7 @@ local function tick()
 			if (S.dz or S.dzLast ~= nil) and S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then
 				dzClear(now, "quest scene")
 			end
+			if S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then muRelease() end
 			return
 		end
 		local jumped = S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick)
@@ -820,6 +859,7 @@ local function tick()
 		end
 		-- until its release the override holds our menu value: drizzle would take it for a quest's and hand off
 		if not S.menuHold then dzTick(now) end
+		if S.backoff then muRelease() else muHold() end
 		cmTick(now)
 	end)
 	if not ok then log("ERROR in tick: %s", tostring(err)) end
@@ -880,7 +920,8 @@ function M.Status()
 	local d = S.dz
 	log("  drizzle %s%s", S.drizzleOn and "on" or "off", d and string.format(": %s to %s, peak %.3f, now %s",
 		clock(d.startAt), clock(d.outEnd), d.peak, S.dzLast and string.format("%.3f", S.dzLast) or "-") or ", none planned")
-	log("  indoors %s, cloud rebuild %s, cloud map %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-",
+	log("  indoors %s, cloud rebuild %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-")
+	log("  cloud map %s, speed %s", S.muBase ~= nil and "uniform" or "standard",
 		S.cmLast and string.format("%.0f", S.cmLast) or "base")
 end
 
@@ -925,6 +966,7 @@ end
 function M.Off()
 	dzClear(worldHours(), "mw_off")
 	cmReset()
+	muRelease()
 	S.blendStartAt = nil
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	log("off: vanilla runs the weather again (it changes at its next hold timeout)")

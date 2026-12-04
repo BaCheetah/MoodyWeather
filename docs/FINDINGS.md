@@ -243,6 +243,7 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 - The cvar does not change how fast clouds visibly travel (bursts 3 s apart at 56 / 150 / 400 look the same); it only sets how fast the field converges.
 - → Director: `CLOUD_MAP` raises it to 250 during each of our blends, ramped in over the first 15 % of the blend and back to 56 over 0.5 game h after it; reset on load and `mw_off`. `mw_status` shows the current value. The indoor rebuild stays as a backstop.
 - Details and the transition film: MoodyBot `docs/FINDINGS.md` §7–8.
+- (2026-12-04, in game) Side effect: the local cloud map is not uniform even with the weather and hour fixed, and at a high time ratio it produces stepped cloud "walls" with vertical ribs. They move with the map, not with the clouds. `wh_r_VolumetricCloudsMapOverride 1` (whole map follows the current config) removes them within 2 s. Details: MoodyClouds findings §9. → Director `MAP_UNIFORM` (2026-12-04): holds the cvar at 1 while it runs its own weather and lets go on back-off, quest scenes and `mw_off`. Not yet seen running in game: world time stayed paused after every load in that session, so the director stayed hands off. MoodyClouds itself no longer reads the map (findings there).
 
 ## 20. Rain after the player menu (2026-12-03, day 54, director on, bridge listeners, user watching)
 - User report: after the player menu (map, character, inventory, journal: one menu with tabs) the rain disappears and rebuilds over ~5 s, the rain sound too.

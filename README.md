@@ -63,6 +63,10 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 2. Open `Mods\mod_order.txt` in Notepad (create it if it does not exist) and add the line `moodyweather`.
 3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather continues its own weather plan).
 
+**With an AI assistant**: download the zip, then give your assistant this sentence (the guide, [AGENT_INSTALL.md](AGENT_INSTALL.md), covers all three Moody mods):
+
+> Install MoodyWeather for Kingdom Come: Deliverance II from the zip in my Downloads folder, following https://github.com/BaCheetah/MoodyWeather/blob/main/AGENT_INSTALL.md
+
 **Uninstall**: delete `Mods\moodyweather` (that removes every file of the mod) and remove its line from `mod_order.txt`. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.
 
 ---

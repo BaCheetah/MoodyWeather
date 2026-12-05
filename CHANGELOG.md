@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Links**: the readme points to the Nexus pages of MoodyRain, MoodyClouds and MoodyWeather, and credits [KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored, which the Moody mods are developed and tested with.
+- **Install with an AI assistant**: [AGENT_INSTALL.md](AGENT_INSTALL.md) guides an AI assistant through installing, updating and removing MoodyRain, MoodyClouds and MoodyWeather from the Nexus zips; the readme gives the sentence to hand it.
 
 ## 1.0.0
 First public release.

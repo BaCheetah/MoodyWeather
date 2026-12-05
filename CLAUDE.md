@@ -62,6 +62,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
   ```
 - **Pipeline code**: `tools/_moodykit/luamod.py` is a generated copy of MoodySuite `moodykit/luamod.py` (`moody vendor`): change it there, never in the copy; `tools/build_mod.py` only lists the mods.
 - `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.1.0+ and MoodyClouds and start with the same disclaimer quote as MoodyRain's README / Nexus text.
+- `AGENT_INSTALL.md`: install / update / uninstall guide for AI assistants, covering all three Moody mods; the README and the Nexus page give users a sentence that points their assistant to it. The file is identical in MoodyRain, MoodyClouds and MoodyWeather: change all three together and keep it in step with the zip layouts and `release/README.txt`.
 - `docs/` — plan and measured findings. `dist/`, `extract/`, `notes/` and `CLAUDE.local.md` are git-ignored.
 
 ## 7. Local test setup

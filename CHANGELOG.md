@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Rain Slant Follows the Weather**: the angle of the rain now follows the weather instead of the wind the game rolled at the last weather change: storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend. With MoodyRain the whole slant follows, without it the game's own tilt.
 - **Links**: the readme points to the Nexus pages of MoodyRain, MoodyClouds and MoodyWeather, and credits [KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored, which the Moody mods are developed and tested with.
 - **Install with an AI assistant**: [AGENT_INSTALL.md](AGENT_INSTALL.md) guides an AI assistant through installing, updating and removing MoodyRain, MoodyClouds and MoodyWeather from the Nexus zips; the readme gives the sentence to hand it.
 

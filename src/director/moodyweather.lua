@@ -201,6 +201,20 @@ local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn 
 -- `base` (vanilla) is restored when the cvar already read 1 before we held it (a bot run that set it).
 local MAP_UNIFORM = { cvar = "wh_r_VolumetricCloudsMapOverride", value = 1, base = 0 }
 
+-- Rain slant per weather. The engine leans the rain by tan = wind / wh_env_RainWindStrength (vanilla 30) and draws
+-- a new wind only when a profile is set hard: during a blend the wind stays as it was, so a storm blending into
+-- overcast kept the storm's slant (MoodyRain docs/FINDINGS.md sections 1 and 6). While the director runs the
+-- weather it sets the cvar so the rain leans as if the wind were `wind` of the group (m/s), with a `real` share of
+-- the game's wind kept for variety, and eases from the old group's value to the new one over our blend. MoodyRain
+-- reads its own extra slant from the engine tilt, so the whole slant follows. The cvar is a look value: set as a
+-- factor (`min` .. `max`) of the value read before our first write, back to it on back-off, quest scenes and mw_off.
+-- false = never touch the cvar.
+local RAIN_WIND = {
+	cvar = "wh_env_RainWindStrength", base = 30, real = 0.3, min = 0.1, max = 8,
+	wind = { clear = 2, fair = 2, mist = 0.5, cloudy = 2.5, overcast = 1.5, showers = 4, brewing = 5,
+	         storm = 6, passing = 4.5, fogday = 0.5 },
+}
+
 -- Where to start when the current weather is unknown (after a load or a quest scene).
 local START_DRY = { fair = 3, cloudy = 4, overcast = 1.5 }
 local START_WET = { overcast = 1, showers = 3, brewing = 1 }
@@ -395,6 +409,9 @@ local S = M.s
 -- S.cmLast       last value we wrote to CLOUD_MAP.cvar (nil = untouched / back at base)
 -- S.cmBase       value of CLOUD_MAP.cvar before our first write (nil = not read yet)
 -- S.muBase       value of MAP_UNIFORM.cvar before we set it (nil = the map is not held by us)
+-- S.rwBase       value of RAIN_WIND.cvar before our first write (nil = the slant is not ours)
+-- S.rwNow        slant wind we ease towards the group's (m/s), S.rwAt when it was last moved
+-- S.rwLast       last value we wrote to RAIN_WIND.cvar
 -- S.menu         set of open player menu elements (MENU_RAIN)
 -- S.menuHold     rain value we wrote to RAIN_CVAR for the menu (nil = none)
 -- S.menuSeq      counter that cancels a pending menu release
@@ -665,6 +682,51 @@ local function muRelease()
 	S.muBase = nil
 end
 
+-- Rain slant: the game's wind speed (m/s), nil if it cannot be read.
+local function gameWind()
+	local ok, w = pcall(System.GetWind)
+	if not ok or type(w) ~= "table" then return nil end
+	return math.sqrt((w.x or 0) ^ 2 + (w.y or 0) ^ 2)
+end
+
+-- Back to the value from before, but only if the cvar still holds ours.
+local function rwRelease()
+	if S.rwBase == nil then return end
+	local ok, v = pcall(System.GetCVar, RAIN_WIND.cvar)
+	if ok and S.rwLast and math.abs((tonumber(v) or 0) - S.rwLast) < 0.01 then
+		pcall(System.SetCVar, RAIN_WIND.cvar, S.rwBase)
+	end
+	log("rain slant back to %s", tostring(S.rwBase))
+	S.rwBase, S.rwLast, S.rwNow, S.rwAt = nil, nil, nil, nil
+end
+
+-- Ease the slant wind towards the group's value (arriving at the end of our blend) and write the cvar on change.
+local function rwTick(now)
+	if not RAIN_WIND or not S.group or not RAIN_WIND.wind[S.group] then return rwRelease() end
+	local real = gameWind()
+	if not real then return end
+	if S.rwBase == nil then
+		local ok, v = pcall(System.GetCVar, RAIN_WIND.cvar)
+		S.rwBase = ok and tonumber(v) or RAIN_WIND.base
+		if S.rwBase <= 0 then S.rwBase = RAIN_WIND.base end
+	end
+	-- the slant the rain had before we took over: the real wind at the base value
+	local goal = RAIN_WIND.wind[S.group] * (1 - RAIN_WIND.real) + real * RAIN_WIND.real
+	S.rwNow = S.rwNow or real * RAIN_WIND.base / S.rwBase
+	local left = (S.blendEndsAt or now) - now
+	if left > 0 and S.rwAt then
+		S.rwNow = S.rwNow + (goal - S.rwNow) * math.min(1, (now - S.rwAt) / left)
+	elseif left <= 0 then
+		S.rwNow = goal
+	end
+	S.rwAt = now
+	-- tan = real / cvar should be rwNow / base (the slant of a wind rwNow at the vanilla value)
+	local f = math.max(RAIN_WIND.min, math.min(RAIN_WIND.max, real / math.max(S.rwNow, 0.05)))
+	local v = S.rwBase * f
+	if S.rwLast and math.abs(S.rwLast - v) < 0.02 * S.rwLast then return end
+	if pcall(System.SetCVar, RAIN_WIND.cvar, v) then S.rwLast = v end
+end
+
 local function cmTick(now)
 	if not CLOUD_MAP or not S.blendStartAt or not S.blendEndsAt then return end
 	if S.muBase ~= nil then
@@ -880,6 +942,7 @@ end
 local function backOff(now, why, waitRange)
 	dzClear(now, "back off")
 	muRelease()
+	rwRelease()
 	S.profile, S.queue = nil, nil
 	S.fogRollAt = nextFogRoll(now)
 	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
@@ -922,7 +985,7 @@ local function tick()
 			if (S.dz or S.dzLast ~= nil) and S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then
 				dzClear(now, "quest scene")
 			end
-			if S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then muRelease() end
+			if S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then muRelease(); rwRelease() end
 			return
 		end
 		local jumped = S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick)
@@ -967,6 +1030,7 @@ local function tick()
 		-- until its release the override holds our menu value: drizzle would take it for a quest's and hand off
 		if not S.menuHold then dzTick(now) end
 		if S.backoff then muRelease() else muHold() end
+		if S.backoff then rwRelease() else rwTick(now) end
 		cmTick(now)
 		persist()
 	end)
@@ -1033,6 +1097,8 @@ function M.Status()
 	log("  indoors %s, cloud rebuild %s", indoors() and "yes" or "no", S.rebuildDue and "pending" or "-")
 	log("  cloud map %s, speed %s", S.muBase ~= nil and "uniform" or "standard",
 		S.cmLast and string.format("%.0f", S.cmLast) or "base")
+	log("  rain slant %s", S.rwLast and string.format("as wind %.1f m/s (real %.1f), cvar %.1f",
+		S.rwNow or 0, gameWind() or 0, S.rwLast) or "vanilla")
 end
 
 function M.SetLine(line)
@@ -1080,6 +1146,7 @@ function M.Off()
 	dzClear(worldHours(), "mw_off")
 	cmReset()
 	muRelease()
+	rwRelease()
 	S.blendStartAt = nil
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	persist() -- a save made while off holds no profile of ours

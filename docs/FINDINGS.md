@@ -298,3 +298,29 @@ Question: can the director put its state (profile, group, regime, next change) i
 - So the names are likely script-entity callbacks the engine calls on entities that define them (like `OnSave`),
   not a global event. Still open, in game: define `OnSleeping` / `OnWake` on the MoodyWeather entity table (or a
   probe entity) and sleep once. Until then the director keeps detecting a sleep by the time jump (§25).
+
+## 27. Rain slant per weather through `wh_env_RainWindStrength` (2026-12-06 evening, MoodyBot `experiments/slant_weather.py`, MoodyRain dev pak `MR_DEBUG_VIEW` 1)
+- Starting point (MoodyRain `docs/FINDINGS.md` §1, §6): the engine tilts the rain by tan = |wind| /
+  `wh_env_RainWindStrength` (30); a hard `BlendTimeOfDay(p, 0)` draws a new wind (foggy_storm 4.4 / 1.7 m/s on two
+  sets), a forced 1 h blend kept it constant (1.70 m/s over 1.5 game hours). The player saw no change of the rain
+  angle from storm to overcast.
+- New module `RAIN_WIND`: while the director runs its weather the cvar is set so the slant equals that of a wind
+  `0.7 × group value + 0.3 × real wind` at the cvar's base (read before the first write), eased from the old to the
+  new value over our blend, written on > 2 % change, factor 0.1-8 of the base; back to the base on back-off, quest
+  scenes and `mw_off`. Group values (m/s): storm 6, brewing 5, passing 4.5, showers 4, cloudy 2.5, clear / fair 2,
+  overcast 1.5, mist / fogday 0.5. MoodyRain reads its extra slant from the engine tilt (`MR_WIND_ENGINE_RWS` 30), so
+  the whole slant follows.
+- Measured, `mw_set foggy_storm 0`, rain override 1, then `mw_set summer_overcast 1` at time ratio 60 (director on,
+  its blend is not forced):
+
+  | Sample | real wind m/s | cvar | slant wind (30 × real / cvar) | engine tilt | total slant |
+  |---|---|---|---|---|---|
+  | storm | 2.88 | 17.07 | 5.06 (goal 0.7 × 6 + 0.3 × 2.88 = 5.06) | 9.58° | ~33° |
+  | blend +8 s / +17 s / +25 s | 3.28 / 3.61 / 3.96 | 19.86 / 25.24 / 31.89 | 4.95 / 4.29 / 3.73 | | |
+  | blend mid (+42 s) | 4.00 | 42.54 | 2.82 | 5.38° | ~16° |
+  | blend end (+59 s) / after (+67 s) | 2.82 / 2.45 | 44.85 / 42.89 | 1.89 / 1.71 | | |
+  | after (+75 s) | 2.08 | 38.57 | 1.62 | 3.09° | ~13° |
+  | `mw_off` | 1.70 | 30 (back to the base) | 1.70 | 3.24° | ~11° |
+
+- During the director's own (unforced) blend the game's wind moved too: 2.9 → 4.3 m/s halfway into overcast, then
+  down to 2.1 m/s. Without the module the overcast rain would have leaned **more** than the storm's.

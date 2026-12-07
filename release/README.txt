@@ -2,8 +2,9 @@ MoodyWeather - weather that feels alive, for Kingdom Come: Deliverance II
 Nexus:  https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108
 Source: https://github.com/BaCheetah/MoodyWeather
 
-Best together with its sister mods MoodyRain 1.1.0 or newer (rain drops; draws MoodyWeather's
-drizzle as fine, sparse rain) and MoodyClouds (volumetric clouds):
+Best together with its sister mods MoodyRain 1.2.0 or newer (rain drops; draws MoodyWeather's
+drizzle as fine, sparse rain, and its rain slant follows the weather) and MoodyClouds
+(volumetric clouds):
 MoodyRain:   https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064
 MoodyClouds: https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106
 All three work on their own.
@@ -26,7 +27,8 @@ UNINSTALL
   Safe to add or remove in the middle of a playthrough.
 
 CONSOLE (optional, open with ~)
-  mw_status                 what the director is doing (weather, situation, next change, drizzle)
+  mw_status                 what the director is doing (weather, situation, next change, drizzle,
+                            rain slant)
   mw_set <profile> [hours]  blend to a weather profile now (mw_set alone lists the profiles)
   mw_next                   change to the next weather now
   mw_regime <id>            set the weather situation: high, warm, cold, rear, inversion
@@ -41,8 +43,8 @@ NOTES
     waits and does not touch the weather.
   - The rain sound of drizzle is the game's own: at very low intensity it plays single big drops,
     there is no separate drizzle sound.
-  - Do not combine with other mods that run the weather (switch or hold weather profiles, or set
-    the rain intensity override): only one director can hold the weather.
+  - Do not combine with other mods that run the weather (switch or hold weather profiles, set the
+    rain intensity override or the rain wind strength): only one director can hold the weather.
   - Works with mods that only change how weather looks (rain, cloud and sky shaders).
   - Developed and tested with "KCD2 - Native DLSS Frame Generation" by chronicallybored
     (recommended for FPS headroom):

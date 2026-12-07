@@ -6,7 +6,7 @@
 
 **MoodyWeather** is a weather director: a small Lua mod that picks and blends the game's own weather profiles so the weather develops like real weather. Clouds thicken before the rain, storms build up and pass, fog forms on calm nights and burns off in the morning, and some days just stay grey and drizzly. No `-devmode`, no helper mods, no graphics settings touched, and quest weather always wins.
 
-> **Best together with [MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** (procedural rain drops, 1.1.0 or newer: draws the drizzle as fine, sparse rain) and **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
+> **Best together with [MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** (procedural rain drops, 1.2.0 or newer: draws the drizzle as fine, sparse rain, and its whole rain slant follows the weather) and **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
 
 ---
 
@@ -46,10 +46,15 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 - With **MoodyRain 1.1.0+** it shows as fine, sparse drizzle.
 - Rain and drizzle are back at once after the map, inventory or journal (the game clears the rain while a menu is open).
 
-### 5. Quest Weather Wins
+### 5. Rain Slant Follows the Weather
+- The angle of the rain follows the weather instead of the wind the game rolled at its last weather change: storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend.
+- With **MoodyRain 1.2.0+** the whole slant follows (its rain in the wind included); without it, the game's own tilt.
+- Back to the game's value in quest scenes and with `mw_off`.
+
+### 6. Quest Weather Wins
 - In quest scenes, after cutscenes and after fast travel the director waits and does not touch the weather, including rain a quest sets itself.
 
-### 6. Clean & Light
+### 7. Clean & Light
 - No `-devmode`, no helper mods, **no graphics or quality settings touched**.
 - **Picks up where it left off**: a save keeps the director's weather plan (a few numbers: the weather, the weather situation, the next change), so loading a save continues the same weather.
 - Checks every few real seconds, works in game hours, and holds its weather by re-applying it once per game hour.
@@ -77,7 +82,7 @@ Optional; open the console with `~`. Every decision is logged to `kcd.log` in th
 
 | Command | What it does |
 |---|---|
-| `mw_status` | Current weather, situation, next change, drizzle, indoor cloud rebuild |
+| `mw_status` | Current weather, situation, next change, drizzle, rain slant, indoor cloud rebuild |
 | `mw_set <profile> [hours]` | Blend to a weather profile now (`mw_set` alone lists the profiles) |
 | `mw_next` | Change to the next weather now |
 | `mw_regime <high\|warm\|cold\|rear\|inversion>` | Set the weather situation now |
@@ -110,7 +115,7 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 | **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** ([source](https://github.com/BaCheetah/MoodyClouds), sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
 | **[KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored** (DLSS 4 frame generation) | FPS headroom for the heavier clouds and rain of the sister mods | No conflict. |
 
-**Not compatible**: other mods that run the weather (switch or hold weather profiles, or set the rain intensity override). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
+**Not compatible**: other mods that run the weather (switch or hold weather profiles, set the rain intensity override or the rain wind strength). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
 
 ---
 

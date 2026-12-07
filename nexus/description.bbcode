@@ -23,6 +23,7 @@ MoodyWeather is a weather director: a small Lua mod that picks and blends the ga
 [*][b]Weather situations[/b] - a hidden high, warm front, cold front, rear side or grey fog day steers the weather for half a day to two days, like the pressure systems of central Europe.
 [*][b]Daily rhythm[/b] - fog on calm nights that burns off in the morning, afternoon storms, quieter nights, evenings that clear up, and rare afternoon flash storms.
 [*][b]Drizzle on grey days[/b] - light rain under grey skies, ramped in and out softly, never overlapping the game's own rain (shown as fine drizzle with MoodyRain 1.1.0+).
+[*][b]Rain slant follows the weather[/b] - storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend (the whole slant with MoodyRain 1.2.0+).
 [*][b]Quest weather wins[/b] - in quest scenes, after cutscenes and fast travel the director waits and touches nothing.
 [*][b]Picks up where it left off[/b] - a save keeps the director's weather plan, so loading it continues the same weather.
 [*][b]Rain through the menus[/b] - rain and drizzle are back at once after the map, inventory or journal.
@@ -47,7 +48,7 @@ Downloaded more than one Moody mod? Write "the Moody mods" and "the zips" instea
 [size=4][b]Console Commands[/b][/size]
 [size=3][color=#D4D4D8]Optional, open the console with ~. Every decision is logged to [i]kcd.log[/i] with the tag [MoodyWeather].
 [list]
-[*][b]mw_status[/b] - current weather, situation, next change, drizzle
+[*][b]mw_status[/b] - current weather, situation, next change, drizzle, rain slant
 [*][b]mw_set <profile> [hours][/b] - blend to a weather profile now (mw_set alone lists the profiles)
 [*][b]mw_next[/b] - change to the next weather now
 [*][b]mw_regime <high|warm|cold|rear|inversion>[/b] - set the weather situation now
@@ -59,10 +60,10 @@ These switches are not saved: they last until you quit the game.[/color][/size]
 
 [size=4][b]Compatibility[/b][/size]
 [size=3][color=#D4D4D8][list]
-[*][b]Not compatible[/b] with other mods that run the weather (switch or hold weather profiles, or set the rain intensity override): only one director can hold the weather.
+[*][b]Not compatible[/b] with other mods that run the weather (switch or hold weather profiles, set the rain intensity override or the rain wind strength): only one director can hold the weather.
 [*]Works with mods that only change how weather looks (rain, cloud and sky shaders) and with regular Mods-folder mods.
 [*][b]Drizzle sound:[/b] the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound.
-[*][b]Recommended:[/b] [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064]MoodyRain[/url] 1.1.0+ (sister mod, engine pak) for fine drizzle and rain with depth, and [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106]MoodyClouds[/url] (sister mod, engine pak) for clouds that match the weather.
+[*][b]Recommended:[/b] [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064]MoodyRain[/url] 1.2.0+ (sister mod, engine pak) for fine drizzle, rain with depth and a rain slant that follows the weather, and [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106]MoodyClouds[/url] (sister mod, engine pak) for clouds that match the weather.
 [*][b]Frame generation:[/b] [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942]KCD2 - Native DLSS Frame Generation[/url] by chronicallybored gives FPS headroom for the heavier rain and clouds of the sister mods; no conflict.
 [/list][/color][/size]
 

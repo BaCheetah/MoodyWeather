@@ -13,8 +13,8 @@ Atmosphere suite for *Kingdom Come: Deliverance II* (PC, CryEngine / D3D12). Cor
 - Plan: [docs/PLAN.md](docs/PLAN.md). Measured facts: [docs/FINDINGS.md](docs/FINDINGS.md).
 - Game folder: below `<game>` (the KCD2 install folder; this machine's path and test setup are in the git-ignored `CLAUDE.local.md`).
 - Sister projects:
-  - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0 recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.1.0+). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
-  - **MoodyClouds** (`..\MoodyClouds`, 1.0.0): volumetric cloud shader (`Clouds.cfx`), engine pak, tuned on the vanilla weather profiles the director plays. Its A/B frame-time logger MoodyBench is in MoodyLab.
+  - **MoodyRain** (`..\MoodyRain`): rain shader (`SceneRain` in `PostEffectsGame.cfx`), engine pak, released on Nexus (1.1.0+ recommends MoodyWeather, and MoodyWeather recommends MoodyRain 1.2.0+: drizzle since 1.1.0, the whole rain slant follows `RAIN_WIND` since 1.2.0). Its `CLAUDE.md` documents the shader build pipeline (ShaderCacheGen, `pak.cfg`). It reacts to the engine rain intensity, so whatever rain profile the director picks drives it automatically.
+  - **MoodyClouds** (`..\MoodyClouds`, 1.1.0): volumetric cloud shader (`Clouds.cfx`), engine pak, tuned on the vanilla weather profiles the director plays. Its A/B frame-time logger MoodyBench is in MoodyLab.
   - **MoodyLab** (`..\MoodyLab`): dev tools, the MoodyWeather probe (`mp_*`) and MoodyBench; never released.
 
 ## 1. Copyright
@@ -61,7 +61,7 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
   python -I tools/build_mod.py director [--game <KCD2 folder>] [--no-install] [--uninstall]
   ```
 - **Pipeline code**: `tools/_moodykit/luamod.py` is a generated copy of MoodySuite `moodykit/luamod.py` (`moody vendor`): change it there, never in the copy; `tools/build_mod.py` only lists the mods.
-- `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.1.0+ and MoodyClouds and start with the same disclaimer quote as MoodyRain's README / Nexus text.
+- `release/README.txt` (zip readme), `nexus/description.bbcode` (Nexus page), `CHANGELOG.md`, `VERSION`: user-facing texts. They all recommend MoodyRain 1.2.0+ and MoodyClouds and start with the same disclaimer quote as MoodyRain's README / Nexus text.
 - `AGENT_INSTALL.md`: install / update / uninstall guide for AI assistants, covering all three Moody mods; the README and the Nexus page give users a sentence that points their assistant to it. The file is identical in MoodyRain, MoodyClouds and MoodyWeather: change all three together and keep it in step with the zip layouts and `release/README.txt`.
 - `docs/` — plan and measured findings. `dist/`, `extract/`, `notes/` and `CLAUDE.local.md` are git-ignored.
 
@@ -70,6 +70,6 @@ ERVWHDO ("ENHANCED Realistic Visual And Weather HD Overhaul") is the anti-exampl
 - ERV values and curves are not used anywhere in this repo. Own colour grading is the separate project **MoodyLUT**.
 
 ## 8. Versions & releases
-- **Last released version / tag**: 1.0.0 / `v1.0.0` (tag and GitHub release 2026-12-04 on the release commit; on Nexus since 2026-12-04, https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108, together with MoodyRain 1.1.0 and MoodyClouds 1.0.0). GitHub repo recreated 2026-12-04.
+- **Last released version / tag**: 1.1.0 / `v1.1.0` (tag and GitHub release 2026-12-07 on the release commit, with MoodyRain 1.2.0 and MoodyClouds 1.1.0). 1.0.0 / `v1.0.0`: tag and GitHub release 2026-12-04 on the release commit; on Nexus since 2026-12-04, https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108, together with MoodyRain 1.1.0 and MoodyClouds 1.0.0). GitHub repo recreated 2026-12-04.
 - **Version bump checklist**: `VERSION`, `<version>` in `src/director/mod.manifest`, `CHANGELOG.md` (new `## X.Y.Z` at the top), `README.md` / `release/README.txt` / `nexus/description.bbcode` (features, commands), rebuild (`build_mod.py director` refuses a mismatch).
 - **Releases**: tag `vX.Y.Z`, title `vX.Y.Z — <Feature 1>, <Feature 2> & <Feature 3>`, notes = bullet list of all changes since the last release. GitHub release = source only (link to Nexus); the mirror carries the tag but not the release, so create the release on GitHub after the push (`gh release create vX.Y.Z -R BaCheetah/MoodyWeather --verify-tag`); upload `dist\MoodyWeather-X.Y.Z.zip` to Nexus.

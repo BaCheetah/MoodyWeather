@@ -14,7 +14,8 @@ If you are a person: you do not need this file. Each mod's zip has a README.txt 
 | MoodyClouds | volumetric clouds | engine pak | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106 |
 | MoodyWeather | weather director (changes, drizzle) | Lua mod | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108 |
 
-All three work on their own and together. MoodyWeather's drizzle looks best with MoodyRain 1.1.0 or newer.
+All three work on their own and together. With MoodyWeather, use MoodyRain 1.2.0 or newer: it draws the
+drizzle as fine rain, and its rain slant follows the weather.
 Source code: https://github.com/BaCheetah/MoodyRain, https://github.com/BaCheetah/MoodyClouds,
 https://github.com/BaCheetah/MoodyWeather.
 

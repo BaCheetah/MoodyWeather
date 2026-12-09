@@ -101,7 +101,7 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 | | |
 |---|---|
 | GPU | NVIDIA GeForce RTX 5070 Ti |
-| Resolution | 2560 × 1440, DLSS upscaling + DLSS Frame Generation (via [KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored) |
+| Resolution | 2560 × 1440, DLSS upscaling |
 | Game | KCD2 1.5.6 |
 
 ---
@@ -112,7 +112,6 @@ MoodyWeather draws nothing itself: it only tells the game which of its own weath
 |---|---|---|
 | **[MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** ([source](https://github.com/BaCheetah/MoodyRain), sister mod, 1.1.0+) | Procedural rain drops; draws the director's drizzle as fine, sparse rain and every rain with depth | Engine pak (rain shader), no conflict. |
 | **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** ([source](https://github.com/BaCheetah/MoodyClouds), sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
-| **[KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored** (DLSS 4 frame generation) | FPS headroom for the heavier clouds and rain of the sister mods | No conflict. |
 
 **Not compatible**: other mods that run the weather (switch or hold weather profiles, set the rain intensity override or the rain wind strength). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
 

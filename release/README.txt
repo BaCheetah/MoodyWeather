@@ -46,6 +46,3 @@ NOTES
   - Do not combine with other mods that run the weather (switch or hold weather profiles, set the
     rain intensity override or the rain wind strength): only one director can hold the weather.
   - Works with mods that only change how weather looks (rain, cloud and sky shaders).
-  - Developed and tested with "KCD2 - Native DLSS Frame Generation" by chronicallybored
-    (recommended for FPS headroom):
-    https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942

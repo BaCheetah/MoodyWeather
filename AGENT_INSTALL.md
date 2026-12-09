@@ -150,8 +150,5 @@ Tell the user what you did: which zips, which files you added or deleted, the li
 
 ## Good to know
 
-- The Moody mods are developed and tested with "KCD2 - Native DLSS Frame Generation" by chronicallybored
-  (https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942), recommended for FPS headroom. It is a
-  separate mod with its own install steps; install it only if the user asks for it.
 - MoodyWeather has optional console commands (open the console with `~`, then `mw_status`); its README.txt
   lists them.

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Crash fix**: the game could crash with "PANIC: unprotected error during Lua-API call", mostly around the inventory, trading or the map. MoodyWeather's rain-over-the-menu feature listened to the game's menus, and the game calls such listeners from its render thread, next to all other Lua. That feature is removed: after closing a menu the rain builds up again over a few seconds, as in the vanilla game.
+
 ## 1.1.0
 - **Rain Slant Follows the Weather**: the angle of the rain now follows the weather instead of the wind the game rolled at the last weather change: storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend. With MoodyRain the whole slant follows, without it the game's own tilt.
 - **Links**: the readme points to the Nexus pages of MoodyRain, MoodyClouds and MoodyWeather, and credits [KCD2 - Native DLSS Frame Generation](https://www.nexusmods.com/kingdomcomedeliverance2/mods/3942) by chronicallybored, which the Moody mods are developed and tested with.

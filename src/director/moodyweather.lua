@@ -18,8 +18,8 @@
 --     a load continues the weather the director had at that save instead of starting from "unknown".
 --
 --   * Drizzle: light rain through the engine's rain override on grey profiles without rain (DRIZZLE).
---   * The player menu zeroes the rain override while open; the current rain is held over it, so rain
---     and its sound are back at once after the menu instead of rebuilding for seconds (MENU_RAIN).
+--   * MENU_RAIN (holding the rain over the player menu) is off: its UI element listeners ran on the
+--     render thread and crashed the game's Lua (findings §28).
 --
 -- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on,
 --          mw_drizzle [on|off|now].
@@ -169,6 +169,10 @@ local MENU_RAIN = {
 		"ApseQuestLogList" },
 	releaseMs = 1500,
 }
+-- Off (1.1.1): UIAction element listeners are called on the game's RenderThread, beside the Lua of the
+-- main thread and the job workers; the race crashed the game with "PANIC: unprotected error during
+-- Lua-API call" (findings §28). Never turn this back on through element listeners.
+MENU_RAIN = false
 
 -- Wet ground: night fog is more likely when it rained within this many game hours.
 local WET_GROUND_H = 12

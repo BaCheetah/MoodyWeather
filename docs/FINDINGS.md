@@ -324,3 +324,175 @@ Question: can the director put its state (profile, group, regime, next change) i
 
 - During the director's own (unforced) blend the game's wind moved too: 2.9 → 4.3 m/s halfway into overcast, then
   down to 2.1 m/s. Without the module the overcast rain would have leaned **more** than the storm's.
+
+## 28. Two game crashes "PANIC: unprotected error during Lua-API call" at ~21 GB process commit (2026-12-08, kcd.log + BugSplat minidumps, no symbols)
+- 17:48 (user's play session, 80 min uptime, one save reload at 17:38): `Lua error string: '(null)'`. 02:47 (night 8 bot
+  session, 65 min uptime): `'[Error] Lua error. Please run with -lua_storedebug 1 to enable lua debug info.'`.
+- Both minidumps: exception code `0xC8` raised from `KERNELBASE` (the engine's fatal-error path), crashing thread = main
+  thread inside `WHGame.dll`. Without WHGame symbols the dump does not name the Lua caller.
+- Memory at the crash (kcd.log footer): process commit ("PageFile usage") **21.4 GB / 20.7 GB**, working set 8.8 / 8.6 GB;
+  system 70 % / 83 % RAM in use (24.5 GB installed), commit 32.0 / 39.4 GB of 44.0 / 47.7 GB limit. Neither hit the
+  system commit limit; the two crashes came at almost the same process commit.
+- MoodyWeather logged nothing unusual before either crash (17:48: last line 43 s earlier, a normal back-off). The
+  only Moody Lua mods loaded at 17:48 were `moodyweather` and `moodyweathertod`; other script mods ran too
+  (kcd2db.asi v0.1.12, ~40 Lua mods). Not attributed to any mod.
+- Older dumps on this machine: 2026-11-28 three more `0xC8`; 2026-11-30 twenty `0xC0000005` in
+  `CryRenderD3D12.dll+0x11ed85` (start-up crash loop); 2026-12-02 one `0xC0000005` in `WHGame.dll+0x1df12a2`.
+- Next step: launch with `-lua_storedebug 1` so the next panic names the Lua stack, and sample the process's private
+  bytes over a session to see whether commit grows steadily (leak) or jumps (save reload).
+- **Third crash, 18:43:34** (user closing the inventory; launched with `-lua_storedebug 1`, MoodyLab `memwatch.py`
+  running, CSV in MoodyLab `notes/memwatch/`): a different kind. No panic and no crash footer in kcd.log (last lines
+  18:43:21–23 open `GeneralBook.gfx` / `SkipTime.gfx`). Dump: `0xC00000FF` (STATUS_BAD_FUNCTION_TABLE, a malformed
+  frame met while unwinding) at `ntdll+0x1d3df` on the main thread, VCRUNTIME140 exception frames on the stack: a C++
+  exception's unwind broke. Same code and address as the 01:42 crash of night 8.
+- Memory of that session: 14.1 GB commit right after the save load (1.5 min uptime), 14.5 GB at +3 min, 20.7 GB at
+  28 min, then nearly flat (20.9–21.2 GB) for the last 15 min; crash at **21.2 GB** (peak 21.2). Working set 8.6 GB,
+  handles ~2.5k, system RAM 77 %, system commit 34.1 of 44.0 GB. Third crash at 20.7–21.4 GB process commit, again
+  with 10 GB system commit left; whether ~21 GB is a limit or just where a long session levels off is open.
+- Native third-party code in the process: Ultimate ASI Loader 9.7.2 (`Bin\Win64MasterMasterSteamPGO\dinput8.dll`)
+  + `kcd2db.asi` 0.1.12, both Vortex links created **2026-11-28 21:34**; KCD2FrameGeneration (Streamline DLSS-G,
+  2026-12-02); `Quatmosphere.dll` (2026-11-11). Return addresses of the ASI loader sit on the main thread's stack
+  near the failed unwind. The first stored crash dump of this machine is from 2026-11-28 22:47, 73 min after the
+  kcd2db install; but the whole Vortex mod list (42 mods) was installed 21:04–21:34 that evening, so the timing
+  does not single out kcd2db. It is the only one of that batch that injects native code.
+- Kuttenberg: in the 18:43 session the game loaded `CVarOverrides/performanceDemandingArea.cfg` at 18:08:45 (entering
+  the city); commit went 16.4 → 18.2 GB within the next 60 s, then kept creeping to 21.2 GB. The 17:48 crash came
+  3.5 min after the same cfg was loaded (17:45:08).
+- Next test (2026-12-08): kcd2db disabled in Vortex; Toggle Aim / EEFCT keep their toggle in the save through a
+  local override mod instead (`zzz_local_nodb`, not shared). Their kcd.log init lines end in `(state in save)`.
+- **Fourth crash, 20:08:57** (kcd2db still enabled, the override already active: both init lines showed
+  `(state in save)`, so a later mod pak does replace another mod's `Scripts/mods/<id>.lua`): again `0xC00000FF` at
+  `ntdll+0x1d3df` on the main thread, VCRUNTIME140 exception frames, ASI-loader and Streamline (`sl.common`,
+  `sl.interposer`) return addresses on the stack, no kcd.log footer (last line 20:07:03). Entered Kuttenberg
+  (`performanceDemandingArea.cfg`) at 20:06:40, commit 18.1 → 19.1 GB, crash 2.3 min later at **19.1 GB** (peak
+  19.2; 27.5 min uptime, a save load at 24.5 min). So ~21 GB is not a threshold. All three crashes of the evening came
+  in Kuttenberg: two 2–4 min after entering the city, one 35 min after.
+- **Fifth crash, 20:25:00, kcd2db removed** (no `dinput8.dll` / `.asi` in Bin; override active, both init lines
+  `(state in save)`): save loaded in Kuttenberg (`performanceDemandingArea.cfg` at the load), user out in the country
+  at the crash, 11 min uptime, commit **18.4 GB**. A third kind: `0xC0000005` executing at `0xffffffff00000005`
+  (a call through a garbage pointer) on a worker thread (thread entry `WHGame+0xa5c0a6`); KCD2FrameGeneration
+  return addresses interleave with WHGame frames on that stack. No kcd.log footer (last line 20:24:17). So kcd2db
+  is not the only cause.
+- KCD2 Frame Generation 1.3.2 (DLSS-G through Streamline; loaded by its own proxy `Bin\...\d3d12.dll`, installed by
+  hand, not Vortex): first installed **2026-11-29 17:30**, updated 2026-12-01 04:14 / 12:29 and 2026-12-02 07:48;
+  ini `Enabled=true`, `Multiplier=2`. The 2026-11-30 start-up crash loop (20 × `CryRenderD3D12+0x11ed85`) came the
+  day after its install, the 2026-12-02 07:51 crash 3 min after an update. The three 2026-11-28 Lua panics predate
+  it. `Quatmosphere.dll` (2026-11-11 22:36, same time as the game's `whdlversions.json`) belongs to the game.
+- Only two mods call kcd2db (`DB.Create` / `GetG` / `SetG`): `aim` (Toggle Aim) and `eefct`; kcd2db.log shows no
+  error.
+- **Test without kcd2db and without Frame Generation** (its proxy renamed to `d3d12.dll.off`, so the game loads the
+  system `d3d12.dll`; override active, both init lines `(state in save)`), session from 20:30:53: save loaded in
+  Kuttenberg (`performanceDemandingArea.cfg` at 20:31:54), **100 min without a crash**, then saved and quit
+  normally (22:11; earlier sessions of the evening crashed after 11–45 min). Eight saves and a second load (22:02)
+  went through. Commit 13.6 GB after the load → 16.9 GB at 10 min → 20.1 GB at 40 min, then flat: 20.0–21.1 GB from
+  40 to 98 min (+0.8 GB in the last hour), i.e. above the 18.4–19.1 GB of the last two crashes. Points at KCD2
+  Frame Generation (Streamline frames on the crash stacks) rather than memory; not proven by one session.
+- KCD2 Frame Generation writes its own exception report + minidump to `%LOCALAPPDATA%\KCD2FrameGeneration\`
+  (`.crash.txt` / `.dmp`, the one before as `.previous.*`) even with `[Diagnostics] Logging=false`; its handler sees
+  every process exception first. Reports exist for 20:08:56.502 (`C00000FF` at `ntdll+0x1d3df`, same as BugSplat)
+  and 20:25:00.044 (`C0000005` with **RIP = 0**: a call through a null pointer, thread 14792; BugSplat's address
+  `0xffffffff00000005` is what the unwind made of it). Neither report names a faulting module (no `instruction
+  module=` line for RIP 0), so they do not blame Frame Generation either. Settings at both crashes: Fixed 2×, preset
+  Default, Reflex On. `Logging=true` set 2026-12-08 22:15 for the next session with it on
+  (log: `KCD2FrameGeneration.log` in the same folder; the last one is from 2026-12-02).
+- **Sixth crash, 23:57:26, without kcd2db and without Frame Generation** (loader still `d3d12.dll.off`; the dump's
+  module list has neither `kcd2db.asi` nor `KCD2FrameGeneration.dll` / `sl.*`, only the system `dinput8.dll`; OBS's
+  `graphics-hook64.dll` was loaded, as in the night-8 dumps but not in 17:48–20:25): again `PANIC: unprotected error
+  during Lua-API call`, `Lua error string: '(null)'` (same as 17:48; `-lua_storedebug 1` was on and added nothing),
+  `0xC8` from `KERNELBASE+0xc569a`. 55 min after loading `exit.whs` (23:02:33), in the countryside
+  (`kutnohorsko.cfg`, no `performanceDemandingArea.cfg` this session), **4 s after a dialogue / quest scene started**
+  (MoodyWeather's "world time paused" line at 23:57:22 is the last line before the panic). Process commit 20.4 GB
+  (peak 20.5), working set 8.7 GB, system commit 34.4 of 44.0 GB, 78 % RAM in use. No memwatch this session.
+- BugSplat's dumps hold only ~11 KB of the raising thread's stack, all BugSplat / dbgcore frames: no WHGame return
+  addresses, so the dumps cannot tell whether the panics share a call site.
+- So the Lua panics do not need kcd2db, Frame Generation or Moody code: the three 2026-11-28 panics (22:47–22:56)
+  predate MoodyWeather (first commit 2026-11-30) and Frame Generation (2026-11-29), and 23:57 had neither native mod.
+  They came 73–82 min after the 42 Vortex mods were installed (2026-11-28 21:04–21:34). The `0xC00000FF` and
+  null-call crashes (18:43, 20:08, 20:25) all had Streamline / KCD2 Frame Generation in the process and have not
+  come back since it is off. Open: which Lua mod (or the game) raises the panic; one panic per ~1–2 h of play.
+- The game keeps old logs in `<game>\logbackups\` (508 files since 2026-11-30). Only three contain a panic: 2026-12-02
+  11:56 (during a MoodyBot probe dump of the Lua globals, a different cause), 02:47 (bot night, no dialogue) and 17:48
+  (43 s after a quest scene ended). No log has any other Lua error line: the release game does not log Lua runtime
+  errors, so a failing mod script stays silent until a panic.
+- Mod audit (2026-12-09, all 45 mod folders, every whole-file replacement diffed against the game 1.5 files):
+  `combofix` is identical to vanilla now (order / format only); `zzz_pizzle_bodyhair_fix` points at `*_pz*` body
+  meshes of a mod that is not installed (none exist anywhere); `thieving_contract_quest_fix`'s two quest files have
+  no vanilla counterpart in 1.5 any more; the local merge still carried DJB camping's `so_fireplace` /
+  `so_smokehouse` after camping / cooking were uninstalled (rebuilt without them); `moodyweathertod` uninstalled from
+  the play setup. TavernChat replaces two vanilla AI trees whole: `AI/npc/basic/switch/handlechat.xml` (every NPC
+  greeting; vanilla logic intact, only editor data missing) and `AI/profession/tavern/bartender.xml` (a January 2026
+  base: ~100 lines of 1.5 logic differ besides its own additions); its Lua (`tavernChat.lua`) runs only from its own
+  dialogue exit scripts and logged nothing in the 23:57 session. Talk to beggars has no Lua at all (dialogues,
+  quests, Storm roles; its whole `voice.xml` reverts two 1.5 fallback voices). DDV Ammo polls the inventory every
+  2 s forever and starts one more loop on every `OnGameplayStarted` without stopping the old one (two loops in the
+  17:48 session). Kuttenberg Armor Improved's Lua only registers two cheat commands.
+- Removed for the next test (2026-12-09): Toggle Aim, EEFCT, Letters From Theresa, TavernChat, combofix, the
+  Pizzles body hair fix, the thieving contract quest fix (Vortex); the local merge now carries particles only.
+- MoodyLab `tools/crashcatch.py` (2026-12-09): attaches as debugger and, on `0xC8` / breakpoint / broken unwind /
+  second-chance exceptions, reads every Lua 5.1 `lua_State` on the crashing thread's stack (heap size, error
+  object, call chain as `script:line`, from the stale CallInfo array after a panic's reset), scans the private
+  memory for lingering Lua error texts and writes a minidump. Checked so far only on a synthetic Lua 5.1 state in
+  its own process and on a test process raising `0xC8` (caught at `KERNELBASE+0xc569a`, the same address as the
+  game's panics; report + 1.5 MB dump).
+- On the running game (2026-12-09 ~01:00, launched with `-lua_storedebug 1`, the cleaned mod list): CryEngine's Lua
+  keeps the stock Lua 5.1 x64 layout. One `lua_State` (the main state), referenced only from the main thread (115
+  threads sampled); panic handler `WHGame.DLL+0x39b1de0`; Lua heap 89.8–90.2 MB (`global_State.totalbytes`). In
+  3000 main-thread samples (10 ms apart) the state was on the stack 58 times, always with one C frame
+  (`WHGame.DLL+0x3b6e80`) as the live chain; the stale CallInfo array behind it held the last deeper calls, e.g.
+  `animdoor.lua` 671–719 (`self, dt, curTime`), `crimedebugger.lua` 57–66, `pickableitem.lua`. **The game strips
+  `lineinfo` even with `-lua_storedebug 1`** (`sizelineinfo` 0) but keeps local variable names and each
+  function's first / last line, so crashcatch reports `script, function at lines A-B, instruction n; locals`.
+- `crashcatch --scan` on that session: 13 123 MB of private memory in 104 s, **no** Lua error text (no silent Lua
+  error had happened yet, or none survived in memory).
+- **Seventh crash, caught live (2026-12-09 02:16:37, crashcatch attached, 95.8 min uptime):** `PANIC: unprotected
+  error during Lua-API call`, `Lua error string: '(null)'`, `0xC8` at `KERNELBASE+0xc569a`, 35 s after a dialogue /
+  quest scene started (MoodyWeather "world time paused" at 02:16:02). Findings from the report and its minidump
+  (thread names from the dump's thread-name stream):
+  - **The panic was raised on the thread named `RenderThread`** (tid 21888, the busiest thread: 3540 s CPU vs
+    `Main` 1936 s), not on `Main` (the exe's entry thread), where the live samples had found Lua before. Only
+    RenderThread's stack held the `lua_State` pointer (6 slots, panic handler `WHGame+0x39b1de0` among its frames);
+    `Main`'s stack held none at that moment. So something ran the (single-threaded) Lua state from the render
+    thread: a race with `Main` corrupts the state and explains random panics ~1–2 h apart.
+  - **The error object is a table**, not a string: that is why the log says `'(null)'` (`lua_tostring` of a table).
+    It sat in the Lua heap, which the minidump does not hold; crashcatch now lists a table error object's fields.
+  - No Lua frame was active: the CallInfo array held no stale Lua frame above `base_ci` (the error came from a
+    C-API call, not from a running Lua function).
+  - The memory scan (16.4 GB, stopped after 120 s) found an older `[Error] Lua error. Please run with
+    -lua_storedebug 1` text next to inventory item data (`InventoryId:userdata`, `category_id=9 uiname=@`) and a
+    `Libs/UI/...Apse` path: the same message as the 2026-12-08 02:47 panic.
+  - Pattern over all logged panics: 23:57 came 4 s, 02:16 35 s after a dialogue started, 17:48 43 s after a quest
+    scene ended; the player says they may all be "around the inventory" (trade opens the inventory from a
+    dialogue). Lua that runs from UI callbacks: MoodyWeather's `MENU_RAIN` (`UIAction.RegisterElementListener`
+    `OnShow` / `OnHide` on 12 `Apse*` elements, inventory included; since 1.1.0), LootInfo
+    (`RegisterEventSystemListener` on all events), DDV Ammo (`OnGameplayStarted` only). The 2026-11-28 panics
+    predate MoodyWeather, so `MENU_RAIN` cannot be the only source. Open: which callback runs on RenderThread.
+- crashcatch `--guard` (2026-12-09): a hardware write breakpoint (DR0, 8 bytes) on the main `lua_State`'s `top` in
+  every thread but `Main` reports each thread that touches Lua, with call site and Lua chain. Tested on a test
+  process: only the writing worker thread hit, the main thread never; disarm after the limit and detach mid-run
+  (STOP file) left the target running.
+- **`crashcatch --guard` on the running game (2026-12-09 02:32–02:36, same mod list, a save loaded):** every
+  thread but `Main` armed (115). The 12 `JobWorker_NN (Regular)` threads write `L->top` all the time (AI
+  behaviour-tree `ExecuteLua` nodes, `scripts/utils/luatreevarsync.lua`): the game itself shares its Lua state
+  between `Main` and the job workers (presumably under its own lock); each was disarmed after 50 hits. The
+  only other thread that touched Lua was **`RenderThread`**, 27 hits, all at one moment (02:33:47) when the player
+  menu closed: the UI dispatcher pushed `'__ui_action_name'`, `'ApsePlayerInfo'`, `'OnHide'`,
+  `'MenuHide_ApsePlayerInfo'` and called **MoodyWeather's `MENU_RAIN` listener** (`moodyweather.lua` lines 1208 →
+  588–596 `menuHide` → 558 `menuOpen`, then `ApseInventoryList`). So `UIAction.RegisterElementListener` callbacks
+  run on the render thread, beside `Main` and the job workers. Vanilla scripts register no UIAction listener at
+  all (`Data/Scripts.pak`: none). The RenderThread call path in the guard hits (`WHGame+0x35b4817, 0x477ec44,
+  0x568656, 0x3d9054, 0x88ea04, 0x15a3449, 0x1ab5174, 0x16e94c4, 0x3961c1, 0x85ef28, 0x88e717`) is the same as
+  on the panicking RenderThread at 02:16:37. **MoodyWeather 1.1.0's `MENU_RAIN` (commit d4bd77a, 2026-12-03)
+  runs its Lua (`System.SetCVar`, `Script.SetTimer`) on the render thread: the prime suspect for the `'(null)'`
+  panics of 2026-12-08 17:48, 23:57 and 2026-12-09 02:16** (all during dialogues: trade opens the inventory).
+  Not explained by it: the 2026-11-28 panics (before MoodyWeather) and 2026-12-08 02:47 (a real error string).
+  The game kept running through the guard and after the detach.
+- Fix (2026-12-09): `MENU_RAIN = false` in `moodyweather.lua` (the registration block stays behind `if MENU_RAIN`,
+  so no UIAction element listener is registered any more); changelog `## Unreleased` (for 1.1.1), README / Nexus
+  text without the menu-rain line; built and installed (`MoodyWeather-1.1.0-unreleased.zip`). Next: play with
+  `crashcatch` (plain watch mode) attached; one `--guard` run should show no RenderThread hit at all.
+- Check of the fix (2026-12-09 02:48–02:53, `crashcatch --guard`, the fixed build, the player opened / closed
+  inventory, map, character and journal, talked and traded): **no RenderThread hit at all**; only the 13 job
+  workers (12 Regular + `JobWorker_12 (Helper)`) touched Lua, as before. Then plain watch mode for the session.
+- First session with the fix (2026-12-09 02:39–03:19, 40 min, crashcatch attached): no crash, normal quit from
+  the menu (`exit code: 0`); only the attach breakpoint and 13 thread-name exceptions. Too short to confirm the
+  fix alone (the panics came ~1–2 h apart): keep watching the next sessions.

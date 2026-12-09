@@ -44,7 +44,6 @@ A hidden large-scale weather situation steers the chain for half a day to two da
 - Light rain under grey skies that have no rain of their own, mostly in warm fronts and on the rear side.
 - It ramps in and out softly and never overlaps the game's own rain.
 - With **MoodyRain 1.1.0+** it shows as fine, sparse drizzle.
-- Rain and drizzle are back at once after the map, inventory or journal (the game clears the rain while a menu is open).
 
 ### 5. Rain Slant Follows the Weather
 - The angle of the rain follows the weather instead of the wind the game rolled at its last weather change: storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend.

@@ -496,3 +496,32 @@ Question: can the director put its state (profile, group, regime, next change) i
 - First session with the fix (2026-12-09 02:39–03:19, 40 min, crashcatch attached): no crash, normal quit from
   the menu (`exit code: 0`); only the attach breakpoint and 13 thread-name exceptions. Too short to confirm the
   fix alone (the panics came ~1–2 h apart): keep watching the next sessions.
+- Follow-up (2026-12-09 15:56 to 2026-12-10 05:19, six play sessions, ~13 h, the 1.1.1 build with `MENU_RAIN` off,
+  no crashcatch): **no `PANIC` line in any log**, every session ended with `Quit requested by
+  C_UISaveLoad::ExitGame(), exit code: 0`. The longest session ran 7.6 h. Together with the 40 min above this
+  supports the fix (the panics came ~1-2 h apart before it).
+
+## 29. "Often standing in fog": the director's fog share in a real play day (2026-12-10, offline, kcd.log of 2026-12-09/10 + `tools/weather_sim.py`)
+- User (2026-12-10, after ~13 h of play): it felt like standing in fog very often, and since KCD2 also draws fog
+  inside many buildings, it is hard to tell where the haze comes from.
+- Director log of the five user sessions (2026-12-09 15:56 to 2026-12-10 05:19), real minutes per profile from the
+  `->` and `from the save` lines (scratch parser; time after a load before the first change is not counted, ~5 h
+  of ~13 h): semicloudy_clear_B 144, cloudy_no_rain_C 91, summer_overcast 44, semicloudy_clear 42,
+  summer_overcast_B 42, cloudless_sunny 33, cloudy_no_rain_B 24, **q_M48_foggy_no_rain 23 (5 %)**,
+  foggy_storm_no_rain 18, showers 11, rest < 10 min. **No night mist at all**: every night fog roll said "no fog"
+  (two at 0 % on overcast, two at 60 % on fair). By situation: high 138, rear 134, **inversion 108**, warm 84,
+  cold 23 min.
+- The fog-day stretch: situation `inversion` from the first load (day 61 evening) to day 62 19:17, with
+  `overcast->fogday` at day 62 04:53 and 07:05 (blend 2 h, hold 4-6 h). From 17:27 to 20:20 real time the world
+  clock moved only 42 game minutes (11:03 → 11:45) in a fog day: either the game sat in a menu or the player stayed
+  there; with that gap the fog day may have filled more of the afternoon than the 23 min above. The tour at 13:27
+  (MoodyBot, night-9 review) also set `q_M48_foggy_no_rain` twice.
+- Long run, `weather_sim.py --days 2000 --seed 1`: fogday 8.6 % + mist 3.5 % of game time (fog day ~9 % in every
+  daytime window, mist 21 % before dawn); `inversion` is 11 % of the time and 72 % fogday inside it; a grey fog day
+  (≥ 8 h fogday / mist between 08 and 18 h) once every 18.3 game days. Vanilla never picks `q_M48_foggy_no_rain`
+  (quest profile) and `foggy_drizzly` has priority 0.1, so the director adds fog compared with vanilla.
+- Fog density is not only the fog profiles: `Vol. fog 2 global density` (§7) is 2-3.4 on clear / fair, 2.2-5 on
+  cloudy, **4.2-8 on overcast (summer_overcast 10 at 00 h)**, 6-7 on showers, 7 on the fog day, 13-15 on mist.
+  Overcast + showers + fog day = ~32 % of the simulated time with density ≥ 4.5, 2-3× the clear-sky haze.
+- Open (night 10 brief, block N): does the indoor haze follow the profile's volumetric fog density (global froxel
+  fog) or does it come from the interiors' own fog volumes? Is there a non-quality lever for it?

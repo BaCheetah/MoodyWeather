@@ -525,3 +525,43 @@ Question: can the director put its state (profile, group, regime, next change) i
   Overcast + showers + fog day = ~32 % of the simulated time with density ≥ 4.5, 2-3× the clear-sky haze.
 - Open (night 10 brief, block N): does the indoor haze follow the profile's volumetric fog density (global froxel
   fog) or does it come from the interiors' own fog volumes? Is there a non-quality lever for it?
+
+## 30. The light jump at 02:20 in the monastery (2026-12-14, MoodyBot night 13 block A)
+- User report (2026-12-12 day session, monastery DLC level `klaster`, day 74): a jump of the light in fog at about
+  02:20. Start save `autosave415` (01:54, end of quest `artefakt`), loaded as a pool save, nothing changed, OBS PQ
+  recording from 01:54 to 02:36 (ratio 15), mean luminance per frame (MoodyBot `notes/night13/lightjump.py`).
+- **Reproduced twice, at the same game time**: the frame mean rises from ~3.9 to ~4.7 nits (+20 %, then steady) over
+  ~0.5 s at 02:20 (clip second 108 in both passes, clock 2.33-2.34 h). The player stands indoors (a monastery room
+  with a window): the window goes from dark blue to bright blue-white and the room's light turns cooler; the band
+  of the frame with the window rises up to +139 %.
+- Not a profile key: the vanilla profiles (also `q_s90_Monastery`) have no key between 02:17 and 02:28 (keys at
+  02:16: fog density ramp, cascade bias 2 -> 2; 02:29: one cloud sky-light key in `foggy_storm`; monastery profile
+  next at 03:00). MoodyWeather did nothing (back off after the quest scene, next change 03:15; `kcd.log` has no line
+  at 02:20). The 10 s "world pause" of the second pass did nothing (`Calendar.SetWorldTimePaused` does not exist).
+- Lead: the engine's night light switching to the moon (moonrise or a moon threshold) at a fixed time of that game
+  day, lighting the volumetric fog at once. Check (A2, queued): `System.GetSunColor()` / `GetSkyColor()` every 2 s
+  over the same window.
+
+## 31. Storm sky without rain: the rain follows the blend, late (2026-12-14, MoodyBot night 13 block B)
+- User report 2026-12-12 (MoodyRain FINDINGS section 21): under `foggy_storm_B` (blend from 10:46) dark rain clouds
+  overhead and NPCs talking about rain at 11:19, but no rain drawn; after a restart and load it rained at once.
+- Test (`notes/night13/storm_rain.py`, Kutna Hora pool save, director on): `mw_set cloudy_frequent_showers 0`, 40 s,
+  then `mw_set foggy_storm_B 1` (the director's own storm blend, no rebuild); `EnvironmentModule.GetRainIntensity()`
+  every 5 s: 13.32 h 0.00, 13.43 0.003, 13.56 0.035, 13.70 0.024, 13.83 0.072, 13.97 0.17, 14.10 0.28, 14.23
+  0.13, 14.36 0.41, 14.50 0.62, 14.63 0.74, 14.77 0.85, 14.88 0.95 (`RebuildClouds()` at 14.83 h: no jump), 15.01
+  1.00. So the engine rain ramps with the blend and reaches 0.1 only ~40 game min after its start, full after ~1.5 h.
+  The sky darkens much earlier. Scene rain is drawn from ~0.02 (MoodyRain), clearly visible from ~0.1.
+- The user's case fits: 33 game min into the blend = rain ~0.05, barely drawn, while the clouds and the NPC lines
+  already say "rain". After a load the blend is over (target profile set), so it rained at once. Not a cloud-map lag.
+- Proposal (not built): during a blend into a rain profile, let the director raise the rain override ahead of the
+  engine (for example the target's rain at 50 % of the blend), or shorten the rain part of storm blends; check that
+  drizzle (`DRIZZLE`) and the override hand-back still work.
+- **A2 (13:30-13:36), `System.GetSunColor()` / `GetSkyColor()` every 2-3 s over the same window**: the sun colour (at
+  night the moon's light) is constant (0.0009, 0.0016, 0.0035) from 01:54 to 02:20:46 and constant (0.0031, 0.0068,
+  0.0121) from 02:21:32 on, x3.5-3.9, a single step between two samples; sky colour 0 throughout. So the light jump is
+  the engine's directional night light switching up at a fixed time of that game day (moon rise or a moon threshold),
+  seen through the volumetric fog and the window. Not a profile curve, not MoodyWeather, MoodyClouds or MoodyRain.
+- Fix ideas (proposal only): `System.SetSunColor` exists in Lua; whether the engine rewrites it every frame from the
+  time of day is unknown. If not, the director could ease the step (detect it on its poll and ramp from the old to
+  the new colour over ~30 s in a few steps), within the "no high-frequency timers" rule only as a coarse ramp. Test:
+  set the sun colour once at 02:25 and read it back a few frames later.

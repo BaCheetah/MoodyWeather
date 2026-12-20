@@ -58,3 +58,4 @@ LINKS
   Source        https://github.com/BaCheetah/MoodyWeather
   MoodyRain     https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064
   MoodyClouds   https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106
+  MoodyLUT      https://www.nexusmods.com/kingdomcomedeliverance2/mods/4188

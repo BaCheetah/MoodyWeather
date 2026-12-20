@@ -36,6 +36,23 @@ Vanilla knows dry or wet. This adds light rain under grey skies that comes and g
 ### Your quest comes first
 In quest scenes, after cutscenes and after fast travel the director steps back and touches nothing.
 
+<details>
+<summary><b>4 more pictures in real HDR. Pictured with MoodyClouds, some brightened for the page.</b></summary>
+
+<p align="center"><img src="docs/img/weather_valley.jpg" alt="Dawn in the valley."></p>
+<p align="center"><sub>Dawn in the valley.</sub></p>
+
+<p align="center"><img src="docs/img/weather_ford.jpg" alt="A grey morning at the ford."></p>
+<p align="center"><sub>A grey morning at the ford.</sub></p>
+
+<p align="center"><img src="docs/img/weather_pond.jpg" alt="Morning by the pond."></p>
+<p align="center"><sub>Morning by the pond.</sub></p>
+
+<p align="center"><img src="docs/img/weather_sedlec.jpg" alt="A storm over Sedlec."></p>
+<p align="center"><sub>A storm over Sedlec.</sub></p>
+
+</details>
+
 ## Before you download
 
 > [!WARNING]

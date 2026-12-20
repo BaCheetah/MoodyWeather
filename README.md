@@ -2,130 +2,129 @@
 
 # MoodyWeather
 
-**Weather in *Kingdom Come: Deliverance II* that feels alive — it builds up, breaks and clears, instead of rolling the dice every few hours.**
+<p align="center"><img src="docs/img/weather_banner.jpg" alt="MoodyWeather for Kingdom Come: Deliverance II"></p>
 
-**MoodyWeather** is a weather director: a small Lua mod that picks and blends the game's own weather profiles so the weather develops like real weather. Clouds thicken before the rain, storms build up and pass, fog forms on calm nights and burns off in the morning, and some days just stay grey and drizzly. No `-devmode`, no helper mods, no graphics settings touched, and quest weather always wins.
+**Vanilla rolls dice. This weather has a plan.**<br>
+Storms you see coming · Foggy mornings · Grey drizzle days · Real fronts · Quests always win
 
-> **Best together with [MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** (procedural rain drops, 1.2.0 or newer: draws the drizzle as fine, sparse rain, and its whole rain slant follows the weather) and **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** (volumetric clouds that read as real weather). All three work on their own; the two shaders follow the game's weather, so whatever weather the director picks drives them automatically.
+[**Download on Nexus Mods**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108) · [Before you download](#before-you-download) · [Install](#install) · [Changelog](CHANGELOG.md)
 
----
+## What you will see
 
-## Why MoodyWeather? (The Problem It Solves)
+MoodyWeather is a weather director. It picks and blends the game's own weather so that one day grows out of the last, instead of a new random roll every few hours.
 
-Vanilla picks a new weather profile at random every few game hours, each roll independent of the last:
-- **No direction**: a clear sky can turn into a thunderstorm and back to sunshine within an afternoon, with nothing building up in between.
-- **No rhythm**: morning, afternoon and night all roll the same way; no fog at dawn, no afternoon storms.
-- **No in-between**: it is dry or it rains properly; grey days with a bit of drizzle do not exist.
+### Storms you see coming
+Fair skies fill up, the deck closes, the wind rises, then the rain breaks. Afterwards it clears again. **Mostly one step at a time, never from blue sky straight into a storm.**
 
----
+<p align="center"><img src="docs/img/weather_chain.jpg" alt="Storms you see coming"></p>
+<p align="center"><sub>One place, six kinds of weather. Pictured with MoodyClouds.</sub></p>
 
-## Key Features
+### Days with a character
+A hidden high, warm front, cold front or fog lid steers the weather for half a day to two days. Some days are golden, some are stormy, **some just stay grey and wet**.
 
-### 1. Weather That Develops
-- A chain over the game's own weather profiles: **clear → fair → cloudy → overcast → showers → storm** and back, mostly one step at a time, never from a clear sky straight into a storm.
-- Every change **blends softly** over one to two game hours; clouds drift in.
-- **Storms build up** under a dark, windy sky before the rain starts, and **pass** through the same dark sky while the rain dies out.
-- **Clouds follow at once**: while the director runs the weather, the game's local cloud map takes on the current weather everywhere. This also removes the ribbed cloud "walls" with stepped tops the map can leave near the horizon. Quests and `mw_off` get the game's own behaviour back.
+### Mornings in the mist
+Calm clear nights can end in fog that burns off with the sun. Storms prefer the afternoon, and evenings like to clear up.
 
-### 2. Weather Situations
-A hidden large-scale weather situation steers the chain for half a day to two days, like the pressure systems of central Europe:
-- **High**: fair and clear, fog nights, the odd afternoon heat storm.
-- **Warm front**: clouds thicken slowly into overcast and steady rain.
-- **Cold front**: short, fast and stormy.
-- **Rear side**: showers, then clearing and clear air.
-- **Grey fog days** (inversion): calm, cold air under a lid of fog or low cloud; the morning fog does not burn off.
+### Finally, drizzle
+Vanilla knows dry or wet. This adds light rain under grey skies that comes and goes softly. Together with MoodyRain it shows as fine, sparse drizzle.
 
-### 3. Daily Rhythm
-- **Night fog**: on clear, calm nights fog may form before dawn and burn off in the morning (more likely after rain).
-- **Afternoon storms**, quieter nights, evenings that clear up.
-- **Flash storms**: a rare afternoon squall out of a fair sky.
+### Your quest comes first
+In quest scenes, after cutscenes and after fast travel the director steps back and touches nothing.
 
-### 4. Drizzle on Grey Days
-- Light rain under grey skies that have no rain of their own, mostly in warm fronts and on the rear side.
-- It ramps in and out softly and never overlaps the game's own rain.
-- With **MoodyRain 1.1.0+** it shows as fine, sparse drizzle.
+## Before you download
 
-### 5. Rain Slant Follows the Weather
-- The angle of the rain follows the weather instead of the wind the game rolled at its last weather change: storms lean the rain more, overcast and fog let it fall steeper, and the angle changes smoothly with every weather blend.
-- With **MoodyRain 1.2.0+** the whole slant follows (its rain in the wind included); without it, the game's own tilt.
-- Back to the game's value in quest scenes and with `mw_off`.
+> [!WARNING]
+> - **Only one mod can run the weather.** Does not work together with mods that switch or hold weather, set the rain strength or the rain wind.
+> - **Give it a moment.** The first change comes within 0.5 to 2 game hours, not the second you load.
+> - **Drizzle has no sound of its own.** The game plays single big drops at that strength; a script mod cannot change that.
+> - **Nothing to fear for your settings or saves.** No graphics option is touched, and you can add or remove it at any time.
 
-### 6. Quest Weather Wins
-- In quest scenes, after cutscenes and after fast travel the director waits and does not touch the weather, including rain a quest sets itself.
+Works with mods that change how weather looks (rain, clouds, sky) and with regular `Mods` folder mods.
 
-### 7. Clean & Light
-- No `-devmode`, no helper mods, **no graphics or quality settings touched**.
-- **Picks up where it left off**: a save keeps the director's weather plan (a few numbers: the weather, the weather situation, the next change), so loading a save continues the same weather.
-- Checks every few real seconds, works in game hours, and holds its weather by re-applying it once per game hour.
-- Clouds are rebuilt to match the weather only while you are **indoors**, where the jump cannot be seen.
+## Install
 
----
+1. **Extract the zip into your game folder**, the one that contains `Bin`, `Data` and `Mods`. Everything lands in `Mods\moodyweather`.
+2. **Open `Mods\mod_order.txt` in Notepad** (create it if it does not exist), add this line and save:
+   ```
+   moodyweather
+   ```
+3. **Start the game and load a save.** The first weather change comes within 0.5 to 2 game hours.
 
-## Installation
+> [!TIP]
+> Not sure it runs? Open the console with `~` and type `mw_status`.
 
-1. Download `MoodyWeather-x.y.z.zip` from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108) and extract it into your game folder (the one containing `Bin`, `Data` and `Mods`). Everything, readme and changelog included, lands in `Mods\moodyweather\`; nothing is added to the game folder itself.
-2. Open `Mods\mod_order.txt` in Notepad (create it if it does not exist) and add the line `moodyweather`.
-3. Start the game and load a save. The first weather change comes within 0.5–2 game hours (a save made with MoodyWeather continues its own weather plan).
+<details>
+<summary><b>Uninstall and update</b></summary>
 
-**With an AI assistant**: download the zip, then give your assistant this sentence (the guide, [AGENT_INSTALL.md](AGENT_INSTALL.md), covers all three Moody mods):
+- **Uninstall:** Delete the folder `Mods\moodyweather` and remove its line from `Mods\mod_order.txt`. Vanilla weather takes over at its next change. The few numbers MoodyWeather keeps in your saves are ignored by the game.
+- **Updating:** extract the new zip over the old one, the line in `mod_order.txt` stays.
+
+</details>
+
+<details>
+<summary><b>Let an AI assistant do it</b></summary>
+
+Download the zip, then give an assistant that can work with files on your PC this sentence. The [guide](AGENT_INSTALL.md) covers MoodyRain, MoodyClouds and MoodyWeather: it uses only the zips from Nexus, touches only the mods' own files and backs up what it edits.
 
 > Install MoodyWeather for Kingdom Come: Deliverance II from the zip in my Downloads folder, following https://github.com/BaCheetah/MoodyWeather/blob/main/AGENT_INSTALL.md
 
-**Uninstall**: delete `Mods\moodyweather` (that removes every file of the mod) and remove its line from `mod_order.txt`. MoodyWeather changes no settings, so vanilla weather simply takes over again at its next change. The few numbers it keeps in your saves are ignored by the game. Safe to add or remove mid-playthrough.
+</details>
 
----
+## Console
 
-## Console Commands
-
-Optional; open the console with `~`. Every decision is logged to `kcd.log` in the game folder with the tag `[MoodyWeather]`.
+Optional. Open it with `~`.
 
 | Command | What it does |
 |---|---|
-| `mw_status` | Current weather, situation, next change, drizzle, rain slant, indoor cloud rebuild |
-| `mw_set <profile> [hours]` | Blend to a weather profile now (`mw_set` alone lists the profiles) |
-| `mw_next` | Change to the next weather now |
-| `mw_regime <high\|warm\|cold\|rear\|inversion>` | Set the weather situation now |
-| `mw_lock [0\|1]` | Hold the current weather |
-| `mw_drizzle [on\|off\|now]` | Switch drizzle on or off, or start one now on a grey sky |
-| `mw_off` / `mw_on` | Hand the weather back to vanilla / take it over again |
+| `mw_status` | what the weather is doing and what comes next |
+| `mw_next` | change to the next weather now |
+| `mw_set <profile> [hours]` | blend to a weather; `mw_set` alone lists them |
+| `mw_regime <high\|warm\|cold\|rear\|inversion>` | set the large-scale weather situation |
+| `mw_lock [0\|1]` | hold the current weather |
+| `mw_drizzle [on\|off\|now]` | drizzle on, off, or right now under a grey sky |
+| `mw_off / mw_on` | hand the weather back to vanilla / take it over again |
 
-These switches are not saved: they last until you quit the game.
+These switches last until you quit the game. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
 
----
+## The full list
 
-## Performance & Tested Setup
+**The chain**
+- Clear, fair, cloudy, overcast, showers, storm and back, blended over one to two game hours.
+- Storms get a dark, windy build-up before the rain and a passing sky while it dies out.
+- A rare flash storm can break out of a fair afternoon.
+- Clouds take on the new weather everywhere, which also removes the ribbed cloud walls near the horizon.
 
-MoodyWeather draws nothing itself: it only tells the game which of its own weather profiles to blend to. The script wakes up every 5 real seconds for a few cheap checks, so it has no measurable frame-time cost (not benchmarked; the weather itself costs what the game's profiles cost, storms and fog included).
+**The situations**
+- **High:** fair and clear, fog nights, the odd heat storm.
+- **Warm front:** clouds thicken slowly into steady rain.
+- **Cold front:** short, fast, stormy.
+- **Rear side:** showers, then clear air.
+- **Fog lid:** calm, cold days on which the morning fog does not burn off.
 
-**Developed and tested on**
-| | |
+**The rain**
+- Drizzle never overlaps the game's own rain.
+- Storms lean the rain more, fog lets it fall steeper, changing smoothly with the weather (the whole slant with MoodyRain 1.2.0 or newer).
+
+**Under the hood**
+- A save keeps the weather plan, so loading continues the same weather. A drizzle or flash storm in progress is not kept.
+- A save made without the mod continues from whatever weather is there.
+- Clouds are rebuilt only while you are indoors, where you cannot see the jump.
+- No `-devmode`, no helper mods, no graphics or quality settings touched.
+
+## Performance
+
+MoodyWeather draws nothing. A small script wakes up every 5 seconds for a few cheap checks, so no effect on the frame rate is expected (not benchmarked). The weather itself costs what the game's weather costs. Tested with an RTX 5070 Ti, 2560 × 1440, DLSS upscaling, game 1.5.6.
+
+## The Moody family
+
+Made to be played together, each one works on its own.
+
+| Mod | |
 |---|---|
-| GPU | NVIDIA GeForce RTX 5070 Ti |
-| Resolution | 2560 × 1440, DLSS upscaling |
-| Game | KCD2 1.5.6 |
+| [**MoodyRain**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064) ([source](https://github.com/BaCheetah/MoodyRain)) | rain made of single drops, from fine drizzle to a downpour |
+| [**MoodyClouds**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106) ([source](https://github.com/BaCheetah/MoodyClouds)) | volumetric clouds with bodies, glowing edges and storm towers |
 
----
-
-## Recommended Mod Combos
-
-| Mod | Why | Notes |
-|---|---|---|
-| **[MoodyRain](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064)** ([source](https://github.com/BaCheetah/MoodyRain), sister mod, 1.1.0+) | Procedural rain drops; draws the director's drizzle as fine, sparse rain and every rain with depth | Engine pak (rain shader), no conflict. |
-| **[MoodyClouds](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106)** ([source](https://github.com/BaCheetah/MoodyClouds), sister mod) | Billowing clouds, storm towers and virga; tuned on the same weather profiles the director plays | Engine pak (cloud shader), no conflict. |
-
-**Not compatible**: other mods that run the weather (switch or hold weather profiles, set the rain intensity override or the rain wind strength). Only one director can hold the weather. Mods that only change how weather looks (rain, cloud and sky shaders) and regular `Mods\` folder mods work alongside.
-
----
-
-## Known Limits
-
-- **Drizzle sound**: the rain sound is the game's own; at very low intensity it plays single big drops, there is no separate drizzle sound (it cannot be changed from a Lua mod).
-- A save made without MoodyWeather holds no weather plan: after loading it the director continues from whatever weather is there with a fresh weather situation.
-- A planned drizzle and a running flash storm are not kept in the save: after a load the weather plan goes on without them.
-
----
-
-## Source Code & How to Build Yourself
+## Build it yourself
 
 This repository contains **only MoodyWeather's own code**: one Lua script and its manifest. No Warhorse game files are stored here; the director uses the weather profiles of *your* game installation, and profile names and numbers are quoted in the docs as facts only.
 

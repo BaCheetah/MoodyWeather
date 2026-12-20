@@ -13,6 +13,8 @@ Storms you see coming · Foggy mornings · Grey drizzle days · Real fronts · Q
 
 MoodyWeather is a weather director. It picks and blends the game's own weather so that one day grows out of the last, instead of a new random roll every few hours.
 
+<sub>Pictures marked HDR glow on an HDR display in Chrome or Edge and look normal everywhere else.</sub>
+
 ### Storms you see coming
 Fair skies fill up, the deck closes, the wind rises, then the rain breaks. Afterwards it clears again. **Mostly one step at a time, never from blue sky straight into a storm.**
 
@@ -24,6 +26,9 @@ A hidden high, warm front, cold front or fog lid steers the weather for half a d
 
 ### Mornings in the mist
 Calm clear nights can end in fog that burns off with the sun. Storms prefer the afternoon, and evenings like to clear up.
+
+<p align="center"><img src="docs/img/weather_fog.jpg" alt="Mornings in the mist"></p>
+<p align="center"><sub>Morning over Semín. Pictured with MoodyClouds. HDR.</sub></p>
 
 ### Finally, drizzle
 Vanilla knows dry or wet. This adds light rain under grey skies that comes and goes softly. Together with MoodyRain it shows as fine, sparse drizzle.

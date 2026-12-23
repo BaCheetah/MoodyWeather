@@ -565,3 +565,25 @@ Question: can the director put its state (profile, group, regime, next change) i
   time of day is unknown. If not, the director could ease the step (detect it on its poll and ramp from the old to
   the new colour over ~30 s in a few steps), within the "no high-frequency timers" rule only as a coarse ramp. Test:
   set the sun colour once at 02:25 and read it back a few frames later.
+
+## 32. The 02:20 night-light step cannot be eased from Lua (2026-12-21 07:45-07:48, MoodyBot night 14 X3)
+- Pool save `autosave415` (monastery level, 01:54), time ratio 15, `System.GetSunColor()` read every 1 s: constant
+  (0.00088, 0.00161, 0.00352) until 2.34 h, then (0.00313, 0.00675, 0.01209) at 2.35 h (x3.4-3.6), the same step as §30-31.
+- `System.SetSunColor(old)` right after the step, read back after 0.1 / 0.5 / 1 / 3 s: the new colour every time.
+  The engine writes the sun (night: moon) colour from the time of day every frame; a Lua ramp cannot hold it.
+- So the step can only be smoothed in the data that drives it (the night light curve of the time-of-day profiles,
+  `src/tod`), if it lives there at all; the profiles had no key between 02:17 and 02:28 (§30), which points at the
+  engine's moon itself. Left as it is.
+
+## 33. Rain lead in storm blends: prototype works (2026-12-21 08:39-08:47, MoodyBot night 14 X2, not installed)
+- `src/dev/rain_lead.lua` (hotloaded next to the installed director 1.1.1): during the director's blend into the
+  `storm` group the rain override leads (0 until 15 % of the blend, smoothstep to 1.0 at 50 %), held until blend end
+  + 0.6 h, then -1. Test: `mw_set foggy_storm_no_rain 0`, 25 s, prototype, `mw_set foggy_storm 1` (blend 13:15-14:15),
+  `GetRainIntensity()` every 5 s real (`notes/night14/x2_lead.py`, MoodyBot):
+  - 13:28 0.07, 13:35 0.53, 13:41 0.91, 13:48 1.0 (without the prototype, §31: 0.1 after ~40 game min, full ~1.5 h).
+  - Hand-back at 14:51: the engine's own rain was 0.992 there, 0.986 a minute later, 0.999 by 15:00: no visible step.
+- Bug found and fixed in the prototype: after the hand-back it picked the same finished blend up again every 5 s (log
+  line each time, no writes); it now remembers the finished blend.
+- Open before it can go into the director: storms that come straight from `showers` (rain already falling: the lead
+  must not lower it), a load during the lead (the override is not saved: the engine's rain takes over at once),
+  quest scenes that write the override (hand-off tested only by code), and the drizzle / menu interplay in play.

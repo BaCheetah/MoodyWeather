@@ -18,8 +18,8 @@
 --     a load continues the weather the director had at that save instead of starting from "unknown".
 --
 --   * Drizzle: light rain through the engine's rain override on grey profiles without rain (DRIZZLE).
---   * MENU_RAIN (holding the rain over the player menu) is off: its UI element listeners ran on the
---     render thread and crashed the game's Lua (findings §28).
+--   * Never listen for UI elements (UIAction.RegisterElementListener): the listeners run on the render
+--     thread and crashed the game's Lua (findings §28).
 --
 -- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on,
 --          mw_drizzle [on|off|now], mw_shine [on|off].
@@ -155,24 +155,6 @@ local DRIZZLE = {
 }
 local RAIN_CVAR = "wh_env_RainIntensityOverride"
 local DRIZZLE_NOW_BLEND = 0.25  -- mw_drizzle now on another profile: blend to a drizzle profile this fast (game h)
-
--- Rain over the player menu (map, inventory, character, journal; findings §20). While the menu is open
--- the game sets the rain override to 0 and restores the previous value when it closes. With vanilla's -1
--- the rain then rebuilds from 0 through the engine's rain filter: picture and sound take 5-15 s to come
--- back. So when the menu opens and the override is -1, the current rain is written as override; the game
--- restores that value, and `releaseMs` real ms after the menu closed it goes back to -1 (the filter carries
--- on from there). A drizzle or quest value needs nothing: the game restores it as it is. `elements`: the
--- menu's UI elements (any of them open = menu open). false = never.
-local MENU_RAIN = {
-	elements = { "ApseCharacter", "ApseCodexList", "ApseCraftingContent", "ApseCraftingList", "ApseInventoryInfo",
-		"ApseInventoryList", "ApseMap", "ApseMapLegendList", "ApsePlayerInfo", "ApsePlayerList", "ApseQuestLogDiary",
-		"ApseQuestLogList" },
-	releaseMs = 1500,
-}
--- Off (1.1.1): UIAction element listeners are called on the game's RenderThread, beside the Lua of the
--- main thread and the job workers; the race crashed the game with "PANIC: unprotected error during
--- Lua-API call" (findings §28). Never turn this back on through element listeners.
-MENU_RAIN = false
 
 -- Wet ground: night fog is more likely when it rained within this many game hours.
 local WET_GROUND_H = 12
@@ -421,15 +403,11 @@ local S = M.s
 -- S.rwBase       value of RAIN_WIND.cvar before our first write (nil = the slant is not ours)
 -- S.rwNow        slant wind we ease towards the group's (m/s), S.rwAt when it was last moved
 -- S.rwLast       last value we wrote to RAIN_WIND.cvar
--- S.menu         set of open player menu elements (MENU_RAIN)
--- S.menuHold     rain value we wrote to RAIN_CVAR for the menu (nil = none)
--- S.menuSeq      counter that cancels a pending menu release
--- S.menuStale    ticks with the menu taken as open but without the menu's override 0
+-- S.dzBack       drizzle value we let go while the player menu held the override at 0 (nil = none), see dzBack
 -- S.saved        values last written to the save globals (SAVE), reset on every load
 
 if S.enabled == nil then S.enabled = true end
 if S.drizzleOn == nil then S.drizzleOn = true end
-S.menu = S.menu or {}
 
 local REGIME_BY_ID = {}
 for _, r in ipairs(REGIMES) do REGIME_BY_ID[r.id] = r end
@@ -472,6 +450,20 @@ local function dzWrite(v, now)
 	return true
 end
 
+-- The player menu (map, inventory, character, journal) sets the override to 0 while it is open and puts the value it
+-- found back when it closes (findings §20). So 0 is not a quest's value: our drizzle waits (dzTick), and a drizzle that
+-- has to end meanwhile (fast travel from the map, mw_off) leaves its value here, to be cleared once the menu put it back.
+local function dzBack(now)
+	if S.dzBack == nil then return end
+	local cur = overrideNow()
+	if cur == nil or cur == 0 then return end
+	if math.abs(cur - S.dzBack) <= 0.0005 then
+		pcall(System.SetCVar, RAIN_CVAR, -1)
+		log("%s  drizzle value put back by the menu, cleared", clock(now))
+	end
+	S.dzBack = nil
+end
+
 -- Drizzle off at once (back-off, mw_off, lock, load): -1, but only if the value is still ours.
 local function dzClear(now, why)
 	if S.dzLast ~= nil then
@@ -479,6 +471,9 @@ local function dzClear(now, why)
 		if cur ~= nil and math.abs(cur - S.dzLast) <= 0.0005 then
 			pcall(System.SetCVar, RAIN_CVAR, -1)
 			log("%s  drizzle off (%s)", clock(now), why)
+		elseif cur == 0 then
+			S.dzBack = S.dzLast
+			log("%s  drizzle off (%s), cleared when the menu closes", clock(now), why)
 		else
 			log("%s  drizzle: override now %s, set by the game, left alone (%s)", clock(now), tostring(cur), why)
 		end
@@ -540,6 +535,9 @@ end
 local function dzTick(now)
 	local d = S.dz
 	if not d or now < d.startAt then return end
+	-- the player menu holds the override at 0: wait until it puts our value back (a drizzle that has not started by its
+	-- end is dropped below)
+	if overrideNow() == 0 and (S.dzLast ~= nil or now < d.outEnd) then return end
 	local v
 	if now >= d.outEnd then
 		if S.dzLast ~= nil and dzWrite(-1, now) then log("%s  drizzle ended", clock(now)) end
@@ -558,50 +556,6 @@ local function dzTick(now)
 		log("%s  drizzle starts (peak %.3f)", clock(now), d.peak)
 	end
 	if S.dzLast == nil or math.abs(v - S.dzLast) >= 0.0005 then dzWrite(v, now) end
-end
-
-----------------------------------------------------------------------------------------------
--- Rain over the player menu (MENU_RAIN)
-----------------------------------------------------------------------------------------------
-
-local function menuOpen() return next(S.menu) ~= nil end
-
--- Back to -1, but only if the value is still ours (a quest may have written its own meanwhile).
-local function menuRelease(why)
-	local hold = S.menuHold
-	S.menuHold = nil
-	if not hold then return end
-	local cur = overrideNow()
-	if cur ~= nil and math.abs(cur - hold) <= 0.0005 then
-		pcall(System.SetCVar, RAIN_CVAR, -1)
-		log("menu: rain %.3f held over the menu, released (%s)", hold, why)
-	else
-		log("menu: rain override now %s, set by the game, left alone (%s)", tostring(cur), why)
-	end
-end
-
-local function menuShow(name)
-	local first = not menuOpen()
-	S.menu[name] = true
-	if not first then return end
-	S.menuSeq, S.menuStale = (S.menuSeq or 0) + 1, 0 -- reopened before the release: keep holding
-	if S.menuHold or not S.enabled then return end
-	local cur = overrideNow()
-	if cur == nil or cur >= 0 then return end -- drizzle or quest value: the game restores it as it is
-	local v = rain()
-	if v <= 0 then return end
-	local ok = pcall(System.SetCVar, RAIN_CVAR, v)
-	if ok then S.menuHold = v end
-end
-
-local function menuHide(name)
-	S.menu[name] = nil
-	if menuOpen() or not S.menuHold then return end
-	S.menuSeq = (S.menuSeq or 0) + 1
-	local seq = S.menuSeq
-	Script.SetTimer(MENU_RAIN.releaseMs, function()
-		if seq == S.menuSeq and not menuOpen() then menuRelease("menu closed") end
-	end)
 end
 
 -- Enter a weather situation now. A front with `kick` pulls the next change closer.
@@ -988,21 +942,9 @@ local function tick()
 	S.timer = nil
 	local ok, err = pcall(function()
 		local now = worldHours()
-		if not now or not S.enabled then return end
-
-		-- player menu open: it owns the rain override (writes 0, restores it on close), so drizzle and
-		-- back-off must not touch it; time keeps running, so no time jump is seen afterwards
-		if menuOpen() then
-			-- the open menu always shows override 0; two ticks without it = a missed OnHide
-			S.menuStale = overrideNow() == 0 and 0 or (S.menuStale or 0) + 1
-			if S.menuStale < 2 then
-				S.lastTick = now
-				return
-			end
-			log("%s  menu: no menu rain override seen, menu taken as closed", clock(now))
-			S.menu, S.menuStale = {}, 0
-			menuRelease("menu state lost")
-		end
+		if not now then return end
+		dzBack(now) -- also while off: mw_off with the menu open
+		if not S.enabled then return end
 
 		if timePaused() then
 			if not S.wasPaused then
@@ -1057,8 +999,7 @@ local function tick()
 			-- hold: reset vanilla's hold timer; same profile, so nothing visible happens
 			if blendTo(S.profile, 1) then S.lastApplyAt = now end
 		end
-		-- until its release the override holds our menu value: drizzle would take it for a quest's and hand off
-		if not S.menuHold then dzTick(now) end
+		dzTick(now)
 		if S.backoff then muRelease() else muHold() end
 		if S.backoff then rwRelease() else rwTick(now) end
 		cmTick(now)
@@ -1076,9 +1017,6 @@ end
 -- Called on every game start and every save load (timers do not survive a load).
 function M:OnGameplayStarted()
 	local now = worldHours()
-	-- a load from the menu: maybe no OnHide, and the release timer is gone
-	S.menu, S.menuSeq, S.menuStale = {}, (S.menuSeq or 0) + 1, 0
-	menuRelease("save loaded")
 	dzClear(now, "save loaded")
 	cmReset()
 	S.blendStartAt = nil
@@ -1245,13 +1183,4 @@ System.AddCCommand("mw_on", "MoodyWeather.On()", "MoodyWeather: take weather ove
 
 local okL, errL = pcall(UIAction.RegisterEventSystemListener, M, "System", "OnGameplayStarted", "OnGameplayStarted")
 if not okL then log("ERROR: cannot listen for OnGameplayStarted: %s", tostring(errL)) end
-if MENU_RAIN then
-	for _, e in ipairs(MENU_RAIN.elements) do
-		M["MenuShow_" .. e] = function() menuShow(e) end
-		M["MenuHide_" .. e] = function() menuHide(e) end
-		local ok1 = pcall(UIAction.RegisterElementListener, M, e, -1, "OnShow", "MenuShow_" .. e)
-		local ok2 = pcall(UIAction.RegisterElementListener, M, e, -1, "OnHide", "MenuHide_" .. e)
-		if not (ok1 and ok2) then log("ERROR: cannot listen for menu element %s", e) end
-	end
-end
 log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle, mw_shine")

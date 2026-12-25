@@ -48,9 +48,8 @@ function L.Step()
 	local M = MoodyWeather
 	local s = M and M.s
 	if not s then return end
-	if s.menu and next(s.menu) then return end
-	-- the player menu writes 0 and restores the value it found when it closes (FINDINGS §20; MENU_RAIN is off
-	-- since 1.1.1, so s.menu stays empty): 0 while we hold a value = wait, do not hand off
+	-- the player menu writes 0 and restores the value it found when it closes (FINDINGS §20): 0 while we hold a
+	-- value = wait, do not hand off
 	if L.last and override() == 0 then return end
 	local t = now()
 	if not t then return end

@@ -247,7 +247,7 @@ Values are linear interpolations of the spline keys (time 0..1 = 00:00..24:00).
 
 ## 20. Rain after the player menu (2026-12-03, day 54, director on, bridge listeners, user watching)
 - User report: after the player menu (map, character, inventory, journal: one menu with tabs) the rain disappears and rebuilds over ~5 s, the rain sound too.
-- The menu does not pause world time or script timers (timers tick, `IsWorldTimePaused` false, game time runs on). It is not `OnGamePause`/`OnGameResume` either: those `System` events fire only for the real pause (Esc), and there the rain stays as it was.
+- (2026-12-25: the map does stop both, about half a second after opening, §36.) The menu does not pause world time or script timers (timers tick, `IsWorldTimePaused` false, game time runs on). It is not `OnGamePause`/`OnGameResume` either: those `System` events fire only for the real pause (Esc), and there the rain stays as it was.
 - **While the menu is open the game writes `wh_env_RainIntensityOverride` = 0 and restores the previous value when it closes.** `GetRainIntensity()` reads exactly 0 during the menu. With vanilla's -1 the restore hands back to the engine's rain filter, which starts from 0: 0.134 before the menu → 0.005 right after → 0.119 after ~17 s (about +0.1 per second at first, `wh_env_RainFilterFreq` 0.1). Picture and sound follow that value.
 - The menu consists of the `Apse*` UI elements (`Libs/UI/UIElements/Apse*.xml` in `IPL_GameData.pak`). `UIAction.RegisterElementListener(table, "<element>", -1, "OnShow"|"OnHide", "<fn>")` fires for each of them (map tab: `ApseMapLegendList`, `ApseMap`, `ApseQuestLogList`, `ApseQuestLogDiary`, in that order, all within the same frame).
 - Fix tested live: on the first `OnShow`, with the override at -1, write the current rain as override. The menu's zero comes after that `OnShow`, so the game saves and later restores our value: rain 0.2849 is back at once (user: "yes, it worked"), and after releasing to -1 1.5 s later the filter carries on from there (0.2849 → 0.2850 → 0.2854).
@@ -302,7 +302,7 @@ Question: can the director put its state (profile, group, regime, next change) i
 ## 27. Rain slant per weather through `wh_env_RainWindStrength` (2026-12-06 evening, MoodyBot `experiments/slant_weather.py`, MoodyRain dev pak `MR_DEBUG_VIEW` 1)
 - Starting point (MoodyRain `docs/FINDINGS.md` §1, §6): the engine tilts the rain by tan = |wind| /
   `wh_env_RainWindStrength` (30); a hard `BlendTimeOfDay(p, 0)` draws a new wind (foggy_storm 4.4 / 1.7 m/s on two
-  sets), a forced 1 h blend kept it constant (1.70 m/s over 1.5 game hours). The player saw no change of the rain
+  sets), a forced blend kept it constant (1.70 m/s over 1.5 game hours; **not a 1 h blend, see below**). The player saw no change of the rain
   angle from storm to overcast.
 - New module `RAIN_WIND`: while the director runs its weather the cvar is set so the slant equals that of a wind
   `0.7 × group value + 0.3 × real wind` at the cvar's base (read before the first write), eased from the old to the
@@ -322,6 +322,8 @@ Question: can the director put its state (profile, group, regime, next change) i
   | after (+75 s) | 2.08 | 38.57 | 1.62 | 3.09° | ~13° |
   | `mw_off` | 1.70 | 30 (back to the base) | 1.70 | 3.24° | ~11° |
 
+- **Correction (2026-12-25, suite review)**: the test behind "a forced 1 h blend kept it constant" passed 1 to
+  `BlendTimeOfDay`, which takes game seconds, so the blend was over at once. The wind does move in a real 1 h blend:
 - During the director's own (unforced) blend the game's wind moved too: 2.9 → 4.3 m/s halfway into overcast, then
   down to 2.1 m/s. Without the module the overcast rain would have leaned **more** than the storm's.
 
@@ -610,3 +612,21 @@ Question: can the director put its state (profile, group, regime, next change) i
 - **User (2026-12-25 10:45)**: likes it (seen on the sheet with 1).
 - **Built in** (12:02, unreleased): `WET_SHINE` in the director: 1 from the gameplay start on, only over the game's own 2, back with `mw_off` or `mw_shine off`; checked in the game (reads 1 after the load). Still open before a
   release: a night with lamps on wet paving, cost (expected none), the player page.
+
+## 36. A drizzle and the player menu: rain stuck at the drizzle value (2026-12-25, suite review, fake game in LuaJIT)
+- The side effect of §20 came back with 1.1.1: `MENU_RAIN` was also the drizzle's guard, and it has been off since the crash fix (§28). A
+  tick during a drizzle with the menu open read the menu's 0, took it for a quest's value and let go; the menu then put the drizzle value
+  back and nobody cleared it. Simulated: still 0.014 after 31 game hours, `foggy_storm` with engine rain 1.0 gave 0.015, `mw_off`
+  did not help. A 20 s menu visit at a random moment of a drizzle hit it in 21 of 60 runs. In play: 4 "hands off" lines with 0 in the logs,
+  one of them (2026-12-12 20:05) in mid-ramp; the value after the menu was not logged.
+- Fix: 0 is the menu's value, not a quest's: `dzTick` waits, without any listener. A drizzle that has to end meanwhile (fast travel from
+  the map, `mw_off`, a load) keeps its value in `S.dzBack` and clears it once the menu has put it back. A quest that writes 0 makes
+  the drizzle wait too; any other value is still a hand-off. The `MENU_RAIN` block is removed.
+- Test: `tests/test_drizzle.py` (1.1.1 fails 5 of 6, now all pass).
+- **Seen in game** (2026-12-25 18:57-19:05, MoodyBot, Kuttenberg pool save, map key by real input, installed build `d1cf97d3`):
+  - Fix: 12 map visits in one drizzle, 4 director ticks fell on the menu's 0, no hand-off; 0.0138 before, 0.0138 after, then on to its
+    peak and its own end (-1). `mw_off` run in the menu moment: value kept in `S.dzBack`, cleared 1 s after closing.
+  - Control, the build from before the fix, hotloaded in the same session: "rain override is 0, set by the game: drizzle hands off" at the
+    **first** visit, override left at 0.0121. `foggy_storm` with it: rain 0.0121 for 40 s; with the override set to -1 by hand 0.98 after 40 s.
+  - **The map stops world time and script timers** 0.1-1.4 s (mean 0.5) after it has written the 0 (§20 said they run on: not so today). So
+    only a tick in that moment sees the 0: about one visit in ten to one in three, not the 21 of 60 of the simulation, which kept ticking.

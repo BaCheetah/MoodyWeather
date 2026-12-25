@@ -22,7 +22,7 @@
 --     render thread and crashed the game's Lua (findings §28).
 --
 -- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on,
---          mw_drizzle [on|off|now].
+--          mw_drizzle [on|off|now], mw_shine [on|off].
 -- Log tag in kcd.log: [MoodyWeather].
 
 MoodyWeather = MoodyWeather or {}
@@ -204,6 +204,10 @@ local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn 
 -- read before. false = never touch the cvar.
 -- `base` (vanilla) is restored when the cvar already read 1 before we held it (a bot run that set it).
 local MAP_UNIFORM = { cvar = "wh_r_VolumetricCloudsMapOverride", value = 1, base = 0 }
+
+-- Wet shine: wet paving, mud and puddles mirror the sky (findings §35). The curve of the game's own screen space reflections;
+-- 1 is neutral, the game starts with 2. Dry ground does not change, so it stays on in every weather. nil = off.
+local WET_SHINE = { cvar = "r_SSReflEnvBRDFPowWH", value = 1, base = 2 }
 
 -- Rain slant per weather. The engine leans the rain by tan = wind / wh_env_RainWindStrength (vanilla 30) and draws
 -- a new wind only when a profile is set hard: during a blend the wind stays as it was, so a storm blending into
@@ -413,6 +417,7 @@ local S = M.s
 -- S.cmLast       last value we wrote to CLOUD_MAP.cvar (nil = untouched / back at base)
 -- S.cmBase       value of CLOUD_MAP.cvar before our first write (nil = not read yet)
 -- S.muBase       value of MAP_UNIFORM.cvar before we set it (nil = the map is not held by us)
+-- S.wsBase       value of WET_SHINE.cvar before we set it (nil = not held by us); S.wsOff: switched off by mw_shine
 -- S.rwBase       value of RAIN_WIND.cvar before our first write (nil = the slant is not ours)
 -- S.rwNow        slant wind we ease towards the group's (m/s), S.rwAt when it was last moved
 -- S.rwLast       last value we wrote to RAIN_WIND.cvar
@@ -684,6 +689,27 @@ local function muRelease()
 	if ok and tonumber(v) == MAP_UNIFORM.value then pcall(System.SetCVar, MAP_UNIFORM.cvar, S.muBase) end
 	log("cloud map back to %s", tostring(S.muBase))
 	S.muBase = nil
+end
+
+-- Wet shine: only over the game's own value; another one belongs to another mod or the player.
+local function wsHold()
+	if not WET_SHINE or S.wsOff or not S.enabled then return end
+	local ok, v = pcall(System.GetCVar, WET_SHINE.cvar)
+	v = ok and tonumber(v) or nil
+	if not v or v == WET_SHINE.value then return end
+	if S.wsBase == nil and math.abs(v - WET_SHINE.base) > 0.001 then
+		log("wet shine: %s is %s, left alone", WET_SHINE.cvar, tostring(v))
+		return
+	end
+	if pcall(System.SetCVar, WET_SHINE.cvar, WET_SHINE.value) then S.wsBase = v end
+end
+
+-- Back to the value from before, but only if the cvar still holds ours.
+local function wsRelease()
+	if S.wsBase == nil then return end
+	local ok, v = pcall(System.GetCVar, WET_SHINE.cvar)
+	if ok and tonumber(v) == WET_SHINE.value then pcall(System.SetCVar, WET_SHINE.cvar, S.wsBase) end
+	S.wsBase = nil
 end
 
 -- Rain slant: the game's wind speed (m/s), nil if it cannot be read.
@@ -1062,6 +1088,7 @@ function M:OnGameplayStarted()
 	S.fogRollAt = now and nextFogRoll(now) or nil
 	if not S.profile then S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil end
 	startTimer()
+	wsHold()
 	log("gameplay started (%s), director %s", clock(now), S.enabled and "on" or "off")
 	if restored then log("  from the save: %s", restored) end
 	log("  next change %s", clock(S.nextChangeAt))
@@ -1103,6 +1130,7 @@ function M.Status()
 		S.cmLast and string.format("%.0f", S.cmLast) or "base")
 	log("  rain slant %s", S.rwLast and string.format("as wind %.1f m/s (real %.1f), cvar %.1f",
 		S.rwNow or 0, gameWind() or 0, S.rwLast) or "vanilla")
+	log("  wet shine %s", S.wsBase ~= nil and "on" or "off")
 end
 
 function M.SetLine(line)
@@ -1151,6 +1179,7 @@ function M.Off()
 	cmReset()
 	muRelease()
 	rwRelease()
+	wsRelease()
 	S.blendStartAt = nil
 	S.enabled, S.profile, S.backoff, S.queue = false, nil, nil, nil
 	persist() -- a save made while off holds no profile of ours
@@ -1164,6 +1193,7 @@ function M.On()
 	S.fogRollAt = now and nextFogRoll(now) or nil
 	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
 	if not S.timer then startTimer() end
+	wsHold()
 	log("on: first change %s", clock(S.nextChangeAt))
 end
 
@@ -1195,6 +1225,15 @@ function M.Drizzle(line)
 	log("drizzle %s (mw_drizzle on|off|now)", S.drizzleOn and "on" or "off")
 end
 
+-- mw_shine [on|off]: wet ground mirrors the sky
+function M.Shine(line)
+	local v = words(line)[1]
+	if v == "off" or v == "0" then S.wsOff = true; wsRelease()
+	elseif v == "on" or v == "1" then S.wsOff = false; wsHold() end
+	log("wet shine %s (mw_shine on|off)", S.wsBase ~= nil and "on" or "off")
+end
+
+System.AddCCommand("mw_shine", "MoodyWeather.Shine('%line')", "MoodyWeather: [on|off] wet ground mirrors the sky")
 System.AddCCommand("mw_drizzle", "MoodyWeather.Drizzle('%line')", "MoodyWeather: [on|off|now] drizzle on the grey, dry profiles")
 System.AddCCommand("mw_status","MoodyWeather.Status()", "MoodyWeather: show director state")
 System.AddCCommand("mw_set", "MoodyWeather.SetLine('%line')", "MoodyWeather: <profile> [blend_h] set weather now")
@@ -1215,4 +1254,4 @@ if MENU_RAIN then
 		if not (ok1 and ok2) then log("ERROR: cannot listen for menu element %s", e) end
 	end
 end
-log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle")
+log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle, mw_shine")

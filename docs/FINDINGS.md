@@ -587,3 +587,26 @@ Question: can the director put its state (profile, group, regime, next change) i
 - Open before it can go into the director: storms that come straight from `showers` (rain already falling: the lead
   must not lower it), a load during the lead (the override is not saved: the engine's rain takes over at once),
   quest scenes that write the override (hand-off tested only by code), and the drizzle / menu interplay in play.
+
+## 34. Compatible with "Enhanced Global Illumination" (Nexus 942, file 1.3.3): read, not run (2026-12-24, player question)
+- EGI is a Lua mod: one script plus cfg profiles. It writes GI cvars (`e_svoTI_InjectionMultiplier`, `_PropagationBooster`,
+  `_IndoorSunMultiplier`, `_SpecularAmplifier`, `_DiffuseConeWidth`, `e_svoTI_AsyncCompute` 0), with its experimental block also shadow
+  and light distance cvars and `r_VolumetricClouds` 1 (only if a list of shadow cvars fits). F6 / F7 are its keys.
+- MoodyWeather writes `wh_env_RainIntensityOverride`, `wh_env_RainWindStrength`, `wh_e_CloudMapSpeed`,
+  `wh_r_VolumetricCloudsMapOverride`: **no cvar in common, no file in common, no key**, and EGI never touches the weather. The Moody
+  engine paks and MoodyLUT share no file with it either.
+- Timers: both mods kill their own old timer id in `OnGameplayStarted`, the pattern that hits other mods (Indoor Rain Fix FINDINGS
+  section 16). Modelled for these two (second load 1-120 s after the first, both orders): no hit, because ids grow with play time and are
+  low again after a load. MoodyWeather 1.1.1 still has the kill in `startTimer`; replacing it is due with the next release.
+
+## 35. Wet streets that shine: `r_SSReflEnvBRDFPowWH` (2026-12-25 09:13-09:26, MoodyBot night 18 L4, OBS)
+- Start value 2, help text "1 is neutral". 6 scenes, start pictures between all steps (an earlier run at 06:23 mixed neighbouring steps and is not used).
+- In rain (`foggy_storm`, override 1.0) **1 makes wet paving and mud mirror the sky**: a bright band down the lane by the church, the market square in front of the arcades, the village street. Walls, dry
+  parts and the foreground stay (brightest 2 % x0.95-0.98). 1.5 hardly differs from 2, 1.25 is about half of it, **0.75 is too much** (a milky haze over grass and road).
+- After the rain a puddle in the lane mirrors the sky and the house (the "dry" lane was still drying); the dry pond view does not change beyond the noise. So it could stay on all the time.
+- Night, village street with lit windows: nothing to see (x0.91-1.14 inside the noise of passing torches).
+- Its partner `r_SSReflEnvBRDFMultWH` (start 3) at 0 or 6 shows nothing by itself.
+- Same screen space reflections, only another curve: no extra cost expected, not measured. Look decision of the user open.
+- **User (2026-12-25 10:45)**: likes it (seen on the sheet with 1).
+- **Built in** (12:02, unreleased): `WET_SHINE` in the director: 1 from the gameplay start on, only over the game's own 2, back with `mw_off` or `mw_shine off`; checked in the game (reads 1 after the load). Still open before a
+  release: a night with lamps on wet paving, cost (expected none), the player page.

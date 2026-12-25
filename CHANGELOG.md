@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Wet Streets Shine**: wet paving, mud and puddles mirror the sky, in the rain and while the ground dries. Dry ground looks as before. `mw_shine off` gives the game's look back.
+
 ## 1.1.1
 - **Crash fix**: the game could crash with "PANIC: unprotected error during Lua-API call", mostly around the inventory, trading or the map. MoodyWeather's rain-over-the-menu feature listened to the game's menus, and the game calls such listeners from its render thread, next to all other Lua. That feature is removed: after closing a menu the rain builds up again over a few seconds, as in the vanilla game.
 

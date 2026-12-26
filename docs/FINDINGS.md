@@ -600,6 +600,7 @@ Question: can the director put its state (profile, group, regime, next change) i
 - Timers: both mods kill their own old timer id in `OnGameplayStarted`, the pattern that hits other mods (Indoor Rain Fix FINDINGS
   section 16). Modelled for these two (second load 1-120 s after the first, both orders): no hit, because ids grow with play time and are
   low again after a load. MoodyWeather 1.1.1 still has the kill in `startTimer`; replacing it is due with the next release.
+- **Checked again with 1.2.0** (2026-12-26): the new `r_SSReflEnvBRDFPowWH` (wet streets) is not in EGI either, still nothing in common; the timer kill is gone.
 
 ## 35. Wet streets that shine: `r_SSReflEnvBRDFPowWH` (2026-12-25 09:13-09:26, MoodyBot night 18 L4, OBS)
 - Start value 2, help text "1 is neutral". 6 scenes, start pictures between all steps (an earlier run at 06:23 mixed neighbouring steps and is not used).

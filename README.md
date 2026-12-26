@@ -33,6 +33,9 @@ Calm clear nights can end in fog that burns off with the sun. Storms prefer the 
 ### Finally, drizzle
 Vanilla knows dry or wet. This adds light rain under grey skies that comes and goes softly. Together with MoodyRain it shows as fine, sparse drizzle.
 
+### Streets that shine after the rain
+Wet paving, mud and puddles mirror the sky, while it rains and until the ground is dry again. Dry ground looks as before.
+
 ### Your quest comes first
 In quest scenes, after cutscenes and after fast travel the director steps back and touches nothing.
 
@@ -104,6 +107,7 @@ Optional. Open it with `~`.
 | `mw_regime <high\|warm\|cold\|rear\|inversion>` | set the large-scale weather situation |
 | `mw_lock [0\|1]` | hold the current weather |
 | `mw_drizzle [on\|off\|now]` | drizzle on, off, or right now under a grey sky |
+| `mw_shine [on\|off]` | wet streets that mirror the sky, or the game's own look |
 | `mw_off / mw_on` | hand the weather back to vanilla / take it over again |
 
 These switches last until you quit the game. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
@@ -131,6 +135,7 @@ These switches last until you quit the game. Every decision is logged to `kcd.lo
 - A save keeps the weather plan, so loading continues the same weather. A drizzle or flash storm in progress is not kept.
 - A save made without the mod continues from whatever weather is there.
 - Clouds are rebuilt only while you are indoors, where you cannot see the jump.
+- The shine of wet ground is one look value of the game's reflections. `mw_shine off` or `mw_off` puts it back.
 - No `-devmode`, no helper mods, no graphics or quality settings touched.
 
 ## Performance

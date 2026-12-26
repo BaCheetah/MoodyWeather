@@ -686,7 +686,7 @@ end
 
 -- Ease the slant wind towards the group's value (arriving at the end of our blend) and write the cvar on change.
 local function rwTick(now)
-	if not RAIN_WIND or not S.group or not RAIN_WIND.wind[S.group] then return rwRelease() end
+	if not RAIN_WIND or not S.profile or not RAIN_WIND.wind[S.group] then return rwRelease() end
 	local real = gameWind()
 	if not real then return end
 	if S.rwBase == nil then
@@ -879,7 +879,6 @@ end
 -- when its schedule fits the save's clock (a save made right after a time jump, before the director saw it,
 -- holds a stale schedule). Returns a short text for the log, nil = nothing usable (state stays unknown).
 local function restore(now)
-	S.saved = {} -- the globals now hold the save's values, not our last writes
 	if not SAVE or not now or getGlobal("mw_v") ~= SAVE.version then return nil end
 	local got = {}
 	local reg, regEnd = SAVE.regimes[getGlobal("mw_reg")], getGlobal("mw_regend")
@@ -927,6 +926,8 @@ local function backOff(now, why, waitRange)
 	dzClear(now, "back off")
 	muRelease()
 	rwRelease()
+	cmReset() -- the blend is not ours any more: no cloud map boost
+	S.blendStartAt = nil
 	S.profile, S.queue = nil, nil
 	S.fogRollAt = nextFogRoll(now)
 	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
@@ -939,7 +940,7 @@ end
 ----------------------------------------------------------------------------------------------
 
 local function tick()
-	S.timer = nil
+	S.ticks = (S.ticks or 0) + 1
 	local ok, err = pcall(function()
 		local now = worldHours()
 		if not now then return end
@@ -1006,12 +1007,35 @@ local function tick()
 		persist()
 	end)
 	if not ok then log("ERROR in tick: %s", tostring(err)) end
-	S.timer = Script.SetTimer(TICK_MS, tick)
 end
 
-local function startTimer()
-	if S.timer then pcall(Script.KillTimer, S.timer) end
-	S.timer = Script.SetTimer(TICK_MS, tick)
+-- A timer belongs to one start of the loop (S.gen) and does nothing once that is over. It is never killed: timer ids start
+-- again at 1 on a load, so an old id can be the new timer of another mod (findings §34).
+local function later(ms, fn)
+	local gen = S.gen
+	Script.SetTimer(ms, function() if gen == S.gen then fn() end end)
+end
+
+local function loop()
+	later(TICK_MS, function()
+		tick()
+		loop()
+	end)
+end
+
+-- Exactly one loop: a new start ends the one before. Another mod may have killed our new timer by its number, so two
+-- looks later start the loop again when it does not run.
+local function startLoop()
+	S.gen, S.ticks = (S.gen or 0) + 1, 0
+	loop()
+	for _, ms in ipairs({ 8000, 13000 }) do
+		later(ms, function()
+			if S.ticks > 0 then return end
+			log("timer lost, started again")
+			S.gen = S.gen + 1
+			loop()
+		end)
+	end
 end
 
 -- Called on every game start and every save load (timers do not survive a load).
@@ -1022,10 +1046,12 @@ function M:OnGameplayStarted()
 	S.blendStartAt = nil
 	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
 	S.regime, S.regimeEndsAt, S.lastRainAt, S.nextChangeAt, S.blendEndsAt = nil, nil, nil, nil, nil
+	S.saved = {} -- the globals now hold the save's values, not our last writes (also while off: mw_on writes them all)
 	local restored = S.enabled and restore(now) or nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
 	if not S.profile then S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil end
-	startTimer()
+	if not S.enabled then persist() end -- as in mw_off: a save made while off holds no profile of ours
+	startLoop()
 	wsHold()
 	log("gameplay started (%s), director %s", clock(now), S.enabled and "on" or "off")
 	if restored then log("  from the save: %s", restored) end
@@ -1130,8 +1156,9 @@ function M.On()
 	S.profile, S.lastTick, S.wasPaused, S.queue = nil, now, false, nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
 	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
-	if not S.timer then startTimer() end
+	startLoop()
 	wsHold()
+	persist()
 	log("on: first change %s", clock(S.nextChangeAt))
 end
 

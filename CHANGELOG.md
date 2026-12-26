@@ -3,6 +3,9 @@
 ## Unreleased
 - **Wet Streets Shine**: wet paving, mud and puddles mirror the sky, in the rain and while the ground dries. Dry ground looks as before. `mw_shine off` gives the game's look back.
 - **Rain fix**: opening the map or the inventory during a drizzle could leave the rain stuck at a drizzle, even in a storm. The drizzle now waits while the menu is open and goes on afterwards.
+- **Clouds in quest scenes**: when a quest took over during a weather change, the clouds could reshape at several times their normal speed for a while. They now keep the game's own pace.
+- **Rain slant after loading**: loading an older save after a storm could keep the storm's slant for the rain there. The slant now starts from the game's own.
+- **Other Lua mods**: after loading a save the mod could stop a timer of another mod. It no longer does, and it starts itself again if another mod stops its own.
 
 ## 1.1.1
 - **Crash fix**: the game could crash with "PANIC: unprotected error during Lua-API call", mostly around the inventory, trading or the map. MoodyWeather's rain-over-the-menu feature listened to the game's menus, and the game calls such listeners from its render thread, next to all other Lua. That feature is removed: after closing a menu the rain builds up again over a few seconds, as in the vanilla game.

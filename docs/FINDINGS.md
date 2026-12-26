@@ -630,3 +630,25 @@ Question: can the director put its state (profile, group, regime, next change) i
     **first** visit, override left at 0.0121. `foggy_storm` with it: rain 0.0121 for 40 s; with the override set to -1 by hand 0.98 after 40 s.
   - **The map stops world time and script timers** 0.1-1.4 s (mean 0.5) after it has written the 0 (§20 said they run on: not so today). So
     only a tick in that moment sees the 0: about one visit in ten to one in three, not the 21 of 60 of the simulation, which kept ticking.
+
+## 37. The loop's timer and three small faults (2026-12-26, night 19, fake game in LuaJIT, `tests/test_director.py`)
+- **Timer**: `startTimer` killed the id it had before a load. Ids start again at 1 on a load, so that could be another mod's new timer (§34). Now nothing is killed: every start of the loop gets a number
+  (`S.gen`), a timer of an older start does nothing. Looks after 8 and 13 s start it again when it does not run (another mod may do to us what we did). `mw_on` starts the loop anew instead of trusting `S.timer`;
+  `OnGameplayStarted` twice, `mw_on` twice: still 10 ticks in 50 s.
+- **Clouds race in a quest**: a back-off in the middle of a blend of ours left `S.blendStartAt`, and with the uniform map released `cmTick` drove `wh_e_CloudMapSpeed` to 300 (94 ticks) while the weather was the
+  quest's. The boost now ends with the back-off: stays at 56.
+- **Storm slant after a load**: `rwTick` looked at `S.group` alone, which outlives a load. A save without the director's state got the storm's slant (cvar 17.6 instead of 30). It now asks for `S.profile`.
+- **Wrong weather in a save**: `S.saved` (what we wrote last) was only emptied in `restore`, which is skipped while the director is off. `mw_off`, load another save, `mw_on`: the save's old profile stayed in the globals
+  and the next session restored it. Emptied on every load now; `mw_on` and a load while off write the state at once.
+- 1.1.1 fails six of the seven tests, the seventh (a normal save comes back) is the control. Drizzle tests and `tools/weather_sim.py` unchanged.
+
+## 38. Wet streets at night, inventory and time jumps during a drizzle, in game (2026-12-26 09:01-09:35, night 19, MoodyBot, new build of §37 installed)
+- **Night with lamps** (22 h, `foggy_storm`, rain 1, value 1 against 2 in turns, four times each, five places in Kuttenberg: two lanterns at the market, square, market, church lane): puddles and worn tracks get a soft sheen,
+  the lamp light on the paving stays calm. No haze, no bright patches. Picture median x1.02-1.04, a view without wet ground in it is the same. Several single pictures are useless (lightning, torches of passers-by): the
+  comparison uses only calm ones. **No night rule needed.**
+- **Inventory** (key `i`, 12 visits in one drizzle): the game writes its 0 there too, one director tick saw it, no hand-off; 0.0130 before, 0.0161 after (the drizzle was still rising).
+- **World time jumps 5 h in the moment the menu holds the 0** (what a fast travel from the map does to the director; done by script, not by a click on the map): 3 of 3 cleared, override back at -1 within 5 s, twice through
+  `S.dzBack` ("put back by the menu, cleared").
+- Old build (1.1.1), from its code: after the hand-off `S.dzLast` is empty, so neither a later load nor `mw_off` clears the value; a restart of the game does. Every update needs a restart anyway, so players need no extra word.
+- A bot trap, not ours: the player stands visible for the city guard while the camera is elsewhere and was killed once (game over = silent bridge). Menu tests belong on a meadow.
+

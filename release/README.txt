@@ -47,6 +47,8 @@ CONSOLE (optional, open it with ~)
   mw_regime <high|warm|cold|rear|inversion>  set the large-scale weather situation
   mw_lock [0|1]                              hold the current weather
   mw_drizzle [on|off|now]                    drizzle on, off, or right now under a grey sky
+  mw_shine [on|off]                          wet streets that mirror the sky, or the game's
+                                             own look
   mw_off / mw_on                             hand the weather back to vanilla / take it over
                                              again
   These switches last until you quit the game. Every decision is logged to kcd.log with the

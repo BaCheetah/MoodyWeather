@@ -34,7 +34,10 @@ Calm clear nights can end in fog that burns off with the sun. Storms prefer the 
 Vanilla knows dry or wet. This adds light rain under grey skies that comes and goes softly. Together with MoodyRain it shows as fine, sparse drizzle.
 
 ### Streets that shine after the rain
-Wet paving, mud and puddles mirror the sky, while it rains and until the ground is dry again. Dry ground looks as before.
+Puddles and wet paving mirror more of the sky, while it rains and until the ground is dry again. Dry ground looks as before.
+
+<p align="center"><img src="docs/img/weather_shine.jpg" alt="Streets that shine after the rain"></p>
+<p align="center"><sub>The same lane in the rain, seconds apart. Pictured with MoodyRain and MoodyClouds, brightened for the page. HDR.</sub></p>
 
 ### Your quest comes first
 In quest scenes, after cutscenes and after fast travel the director steps back and touches nothing.
@@ -135,12 +138,12 @@ These switches last until you quit the game. Every decision is logged to `kcd.lo
 - A save keeps the weather plan, so loading continues the same weather. A drizzle or flash storm in progress is not kept.
 - A save made without the mod continues from whatever weather is there.
 - Clouds are rebuilt only while you are indoors, where you cannot see the jump.
-- The shine of wet ground is one look value of the game's reflections. `mw_shine off` or `mw_off` puts it back.
+- The shine of wet ground is one look value of the game's own screen reflections, `mw_shine off` or `mw_off` puts it back. They mirror what is on your screen, so the shine fades when you look down and the sky leaves the picture. The game does the same, only fainter.
 - No `-devmode`, no helper mods, no graphics or quality settings touched.
 
 ## Performance
 
-MoodyWeather draws nothing. A small script wakes up every 5 seconds for a few cheap checks, so no effect on the frame rate is expected (not benchmarked). The weather itself costs what the game's weather costs. Tested with an RTX 5070 Ti, 2560 × 1440, DLSS upscaling, game 1.5.6.
+MoodyWeather draws nothing. A small script wakes up every 5 seconds for a few cheap checks, so no effect on the frame rate is expected. The shine of wet ground was measured, in the rain and on dry ground: no difference. The weather itself costs what the game's weather costs. Tested with an RTX 5070 Ti, 2560 × 1440, DLSS upscaling, game 1.5.6.
 
 ## The Moody family
 

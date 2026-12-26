@@ -187,9 +187,9 @@ local CLOUD_MAP = { cvar = "wh_e_CloudMapSpeed", base = 56, boost = 300, rampIn 
 -- `base` (vanilla) is restored when the cvar already read 1 before we held it (a bot run that set it).
 local MAP_UNIFORM = { cvar = "wh_r_VolumetricCloudsMapOverride", value = 1, base = 0 }
 
--- Wet shine: wet paving, mud and puddles mirror the sky (findings §35). The curve of the game's own screen space reflections;
--- 1 is neutral, the game starts with 2. Dry ground does not change, so it stays on in every weather. nil = off.
-local WET_SHINE = { cvar = "r_SSReflEnvBRDFPowWH", value = 1, base = 2 }
+-- Wet shine: puddles and wet paving mirror more of the sky (findings §35, §39). The curve of the game's own screen space reflections:
+-- 2 = the game, 1 = neutral, too bright on all wet ground (user 2026-12-26). Dry ground does not change, so it stays on. nil = off.
+local WET_SHINE = { cvar = "r_SSReflEnvBRDFPowWH", value = 1.5, base = 2 }
 
 -- Rain slant per weather. The engine leans the rain by tan = wind / wh_env_RainWindStrength (vanilla 30) and draws
 -- a new wind only when a profile is set hard: during a blend the wind stays as it was, so a storm blending into

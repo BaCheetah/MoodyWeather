@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- **Wet Streets Shine**: wet paving, mud and puddles mirror the sky, in the rain and while the ground dries. Dry ground looks as before. `mw_shine off` gives the game's look back.
+## 1.2.0
+- **Wet Streets Shine**: puddles and wet paving mirror more of the sky, in the rain and while the ground dries. Dry ground looks as before. `mw_shine off` gives the game's look back.
 - **Rain fix**: opening the map or the inventory during a drizzle could leave the rain stuck at a drizzle, even in a storm. The drizzle now waits while the menu is open and goes on afterwards.
 - **Clouds in quest scenes**: when a quest took over during a weather change, the clouds could reshape at several times their normal speed for a while. They now keep the game's own pace.
 - **Rain slant after loading**: loading an older save after a storm could keep the storm's slant for the rain there. The slant now starts from the game's own.

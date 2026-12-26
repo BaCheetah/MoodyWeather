@@ -652,3 +652,13 @@ Question: can the director put its state (profile, group, regime, next change) i
 - Old build (1.1.1), from its code: after the hand-off `S.dzLast` is empty, so neither a later load nor `mw_off` clears the value; a restart of the game does. Every update needs a restart anyway, so players need no extra word.
 - A bot trap, not ours: the player stands visible for the city guard while the camera is elsewhere and was killed once (game over = silent bridge). Menu tests belong on a meadow.
 
+## 39. How strong the wet shine should be, and why it goes when you look down (2026-12-26 12:20-, user in the game, MoodyBot tour `showcase/shine_tour.toml`)
+- **User**: value 1 (built in on 2026-12-25) is too strong, it lightens the whole street. Of the steps 2 (game) / 1.5 / 1.35 / 1.25 / 1.15 / 1 the choice is **1.5**. Built in for 1.2.0.
+- **The shine is a reflection of what is on the screen** (screen space reflections): with the sky out of the picture there is nothing to mirror. The same strip of wet lane from one place, camera pitch +4 / -7 / -24 degrees, nits:
+  value 2 (game) 3.2 / 2.7 / 1.0, 1.5 8.3 / 7.1 / 1.4, 1 21.7 / 17.9 / 2.5. So the game drops to a third, 1.5 to a sixth, 1 to a ninth. Wet mud beside it: 0.6 / 0.5 / 0.3, 1.5 / 1.0 / 0.3, 4.8 / 2.7 / 0.4.
+  No value cures it, a lower strength hides it better. A cure would be a shader change (the sky as a fallback for rays that leave the picture).
+- **Cost: none** (12:40-12:48, MoodyBench A/B, 6 s phases, empty country road, 2560x1440): in full rain -0.10 and -0.12 ms with 1.5, the control 2 against 2 -0.10; on dry ground +0.01, control -0.01. In the lane by the church the first
+  readings were +0.52 (value 1) and -0.50 (1.5), but its control reads -0.48: people and lightning, not the shine.
+- **Not the shine: the lane by the church gets four times darker two metres to the left** (user's shots, median 4.3 -> 1.0 nits, the sky the same). The game takes the camera for "indoors" there and multiplies the sky's part of the
+  bounce light by 0.2 (`e_svoTI_IndoorSkyMultiplier`, sun 0.3). With both at 1 the two places are level (3.9 and 4.3). Seen with our mods' values off, so it is the game's own; a case for MoodyLight, whose own inside test says "outside" there.
+

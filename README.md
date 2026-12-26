@@ -72,27 +72,27 @@ Works with mods that change how weather looks (rain, clouds, sky) and with regul
 ## Install
 
 1. **Extract the zip into your game folder**, the one that contains `Bin`, `Data` and `Mods`. Everything lands in `Mods\moodyweather`.
-2. **Open `Mods\mod_order.txt` in Notepad** (create it if it does not exist), add this line and save:
+2. **Only if you have a file `mod_order.txt` in the folder `Mods`:** open it in Notepad, add this line and save. **No such file? Skip this step and do not create one,** or the game stops loading your other mods.
    ```
    moodyweather
    ```
 3. **Start the game and load a save.** The first weather change comes within 0.5 to 2 game hours.
 
 > [!TIP]
-> Not sure it runs? Open the console with `~` and type `mw_status`.
+> Not sure it runs? Open the console with `~` and type `mw_status`. **Other mods gone since you installed this one?** An older version of this page told you to create `mod_order.txt`. The game then loads only the mods listed in it. If you have the file only because of that, delete it.
 
 <details>
 <summary><b>Uninstall and update</b></summary>
 
-- **Uninstall:** Delete the folder `Mods\moodyweather` and remove its line from `Mods\mod_order.txt`. Vanilla weather takes over at its next change. The few numbers MoodyWeather keeps in your saves are ignored by the game.
-- **Updating:** extract the new zip over the old one, the line in `mod_order.txt` stays.
+- **Uninstall:** Delete the folder `Mods\moodyweather` and, if you have a `mod_order.txt`, its line in there (nothing left in the file? Delete it). Vanilla weather takes over at its next change. The few numbers MoodyWeather keeps in your saves are ignored by the game.
+- **Updating:** extract the new zip over the old one, nothing else to do.
 
 </details>
 
 <details>
 <summary><b>Let an AI assistant do it</b></summary>
 
-Download the zip, then give an assistant that can work with files on your PC this sentence. The [guide](AGENT_INSTALL.md) covers MoodyRain, MoodyClouds and MoodyWeather: it uses only the zips from Nexus, touches only the mods' own files and backs up what it edits.
+Download the zip, then give an assistant that can work with files on your PC this sentence. The [guide](AGENT_INSTALL.md) covers MoodyRain, MoodyClouds, MoodyWeather and MoodyLUT: it uses only the zips from Nexus, touches only the mods' own files and backs up what it edits.
 
 > Install MoodyWeather for Kingdom Come: Deliverance II from the zip in my Downloads folder, following https://github.com/BaCheetah/MoodyWeather/blob/main/AGENT_INSTALL.md
 

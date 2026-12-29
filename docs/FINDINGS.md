@@ -686,7 +686,7 @@ Question: can the director put its state (profile, group, regime, next change) i
   In the sun the steel only looks better polished. **In the rain the helmet turns white from 2 on** and is the brightest thing in a dark street (picture: MoodyBot `reports/night21/shine_steel.jpg`, start / 2 / 3). So the value that saves the shine when looking down (3 or 4) is too much for metal; 1.5 is hardly
   seen on either. **Answer: only in the rain, if at all, and not above 2**, where the ground keeps 38 % instead of 19 % of its shine. A dial that spares metal would have to sit in the shader.
 - Henry's own sword did not show up in the pictures (drawn, but not in view), left out: steel is steel.
-- **Not known yet**: the frame time. Not built in. For the user's eye: tour `showcase/down_tour.toml` (1 / 2 / 3 / 4, no special build), keys and steps tried in the game.
+- **Decided: not built in** (user, 2026-12-29: "only makes trouble"). `e_svoTI_SpecularAmplifier` stays at the game's 1; the shine of 1.2.0 (`r_SSReflEnvBRDFPowWH` 1.5) is another dial and stays. The frame time was never measured. The tour `showcase/down_tour.toml` is no longer needed.
 
 ## 41. Rain in sunshine: the drizzle runs on sunny profiles, and heavy showers clear too fast (2026-12-28, player report on 1.x with MoodyRain and MoodyClouds, offline: vanilla curves, `tools/weather_sim.py`, old pictures; then in game)
 - **Cause: `DRIZZLE.profiles` holds `cloudy_no_rain` and `cloudy_no_rain_B`, taken for grey because of their name and cloudiness (0.6 / 0.63). They are not.** `Sun intensity` at 10 / 13 / 16 h:

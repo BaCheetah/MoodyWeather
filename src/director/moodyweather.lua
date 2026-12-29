@@ -44,13 +44,18 @@ local GROUPS = {
 	{ id = "fair",     level = 2, hold = { 3, 7 },     profiles = { { "semicloudy_clear", 0.5, 1.5 }, { "semicloudy_clear_B", 0.6, 1.5 } } },
 	{ id = "mist",     level = 2, hold = { 0.5, 1 },   holdUntil = { 4.5, 5 }, profiles = { { "foggy_drizzly_B", 0.85, 1.5 }, { "foggy_drizzly", 0.15, 1.5 } } },
 	{ id = "cloudy",   level = 3, hold = { 2, 5 },     profiles = { { "cloudy_no_rain", 0.5, 1.5 }, { "cloudy_no_rain_B", 0.6, 1.5 }, { "cloudy_no_rain_C", 0.2, 1 } } },
-	{ id = "overcast", level = 4, hold = { 2, 4 },     profiles = { { "summer_overcast", 0.2, 2 }, { "summer_overcast_B", 0.2, 2 }, { "summer_overcast_C", 0.1, 2 } } },
+	-- summer_overcast_B_no_rain: vanilla never picks it (priority 0); dark, closed and dry, the sky for our drizzle (findings §41)
+	{ id = "overcast", level = 4, hold = { 2, 4 },     profiles = { { "summer_overcast", 0.2, 2 }, { "summer_overcast_B", 0.2, 2 }, { "summer_overcast_C", 0.1, 2 },
+	                                                               { "summer_overcast_B_no_rain", 0.2, 1.5 } } },
 	{ id = "showers",  level = 5, hold = { 1.5, 3.5 }, profiles = { { "cloudy_frequent_showers", 0.5, 1.5 }, { "cloudy_frequent_showers_B", 0.5, 1.5 } } },
 	{ id = "brewing",  level = 5, hold = { 1, 2 },     profiles = { { "foggy_storm_no_rain", 1, 1 } } },
 	{ id = "storm",    level = 6, hold = { 2, 4 },     profiles = { { "foggy_storm", 0.3, 1 }, { "foggy_storm_B", 0.2, 1 } } },
 	-- a storm passing: the same dark, windy sky as `brewing`, but it only leads away from the storm.
 	-- The rain trails the sky (findings §9), so it fades out under the dark sky on its own.
 	{ id = "passing",  level = 5, hold = { 0.5, 1 },   profiles = { { "foggy_storm_no_rain", 1, 1 } } },
+	-- showers clearing up: a dark, dry overcast in which the rain runs out before the sun comes. Straight from showers to fair
+	-- it still rained at 0.27 under blue sky, with the sun on the ground (findings §41).
+	{ id = "clearing", level = 4, hold = { 0.3, 0.8 }, profiles = { { "summer_overcast_B_no_rain", 1, 1.5 } } },
 	-- a grey fog day (inversion): q_M48_foggy_no_rain has full day curves, fog 7, clouds 0.7, a dim sun
 	-- (1500 at noon vs ~20000 overcast) and no rain; foggy_drizzly is the brighter, hazier variant.
 	{ id = "fogday",   level = 3, hold = { 3, 6 },     regime = "inversion",
@@ -60,6 +65,7 @@ local GROUPS = {
 -- Transition weights between groups (Markov chain), before the time-of-day moods below.
 -- Mostly one step, rarely two, never from clear straight into rain. Staying in a group picks
 -- another variant. Storms mostly build up through `brewing` (dark sky and wind, no rain yet).
+-- Rain never goes straight into clear, fair or cloudy: it runs out in `passing` or `clearing` first.
 -- Check the long-run result with: python -I tools/weather_sim.py
 -- `mist` is not in here: it only comes from the night fog roll (NIGHT_FOG below).
 local NEXT = {
@@ -68,10 +74,11 @@ local NEXT = {
 	mist     = { clear = 2, fair = 5, cloudy = 3, fogday = 6 },
 	cloudy   = { fair = 3, cloudy = 1.5, overcast = 3, showers = 1.2, brewing = 0.4, fogday = 2 },
 	overcast = { cloudy = 3, overcast = 1, showers = 1.5, brewing = 2, fogday = 2 },
-	showers  = { fair = 1.5, cloudy = 2.5, overcast = 1, showers = 0.7, brewing = 0.7, storm = 0.7 },
+	showers  = { clearing = 4, overcast = 1, showers = 0.7, brewing = 0.7, storm = 0.7 },
 	brewing  = { storm = 6, showers = 2, overcast = 1 },
-	storm    = { passing = 12, cloudy = 1, overcast = 1, showers = 2 },
+	storm    = { passing = 12, clearing = 1, overcast = 1, showers = 2 },
 	passing  = { fair = 0.5, cloudy = 3, overcast = 1.5, showers = 2 },
+	clearing = { fair = 1.5, cloudy = 2.5 },
 	fogday   = { fogday = 2, overcast = 2, cloudy = 1.5, fair = 0.5 },
 }
 
@@ -138,7 +145,7 @@ local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
 
 -- Drizzle: light rain under a grey sky that has no rain of its own, through the engine's rain
 -- override (wh_env_RainIntensityOverride, -1 = off; findings §12). Rolled once whenever one of
--- `profiles` (rain probability 0) is applied, with `chance` by weather situation. Then: wait
+-- `profiles` (rain probability 0) is applied, with `chance` / `chanceDay` by weather situation. Then: wait
 -- `delay` h after the blend, start at `floor` and ramp up to a peak in `level` over `rampIn` h (the
 -- engine has no fade-in), hold `plateau` h, ramp down to `floor` over `rampOut` h, then -1 (the
 -- engine fades the rest in seconds). Everything has to end before the next change; a shorter plateau
@@ -147,9 +154,13 @@ local REGIME_START_WET = { warm = 2, cold = 1, rear = 1 }
 -- even where the engine draws no rain yet (0.01 and below, findings §17), so the override never
 -- stays in that invisible band. Sound from ~0.011, puddles at 0.03 after a few minutes; MoodyRain
 -- sees p1.y = 8 x intensity.
+-- `sunny` profiles are cloudy by name only: gaps of blue sky and the sun between the clouds, up to 73 % of the clear sun at noon
+-- (the game's own rain weathers have 4 % at most). There it only drizzles within the clock hours `dark` (findings §41).
 local DRIZZLE = {
-	profiles = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast" },
+	profiles = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast", "summer_overcast_B_no_rain" },
+	sunny = { "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C" }, dark = { 20.5, 5.5 },
 	chance = { high = 0.04, warm = 0.45, cold = 0.15, rear = 0.3, inversion = 0.1 },
+	chanceDay = { high = 0.1, warm = 0.9, cold = 0.4, rear = 0.75, inversion = 0.25 }, -- outside `dark`: fewer skies fit
 	level = { 0.015, 0.03 }, delay = { 0, 1 }, rampIn = { 0.3, 0.5 }, plateau = { 0.5, 2 },
 	rampOut = { 0.2, 0.3 }, floor = 0.012, minPlateau = 0.3,
 }
@@ -202,7 +213,7 @@ local WET_SHINE = { cvar = "r_SSReflEnvBRDFPowWH", value = 1.5, base = 2 }
 local RAIN_WIND = {
 	cvar = "wh_env_RainWindStrength", base = 30, real = 0.3, min = 0.1, max = 8,
 	wind = { clear = 2, fair = 2, mist = 0.5, cloudy = 2.5, overcast = 1.5, showers = 4, brewing = 5,
-	         storm = 6, passing = 4.5, fogday = 0.5 },
+	         storm = 6, passing = 4.5, clearing = 3, fogday = 0.5 },
 }
 
 -- Where to start when the current weather is unknown (after a load or a quest scene).
@@ -222,8 +233,8 @@ local SAVE = {
 	profiles = { "cloudless_sunny", "cloudless_sunny_B", "semicloudy_clear", "semicloudy_clear_B", "foggy_drizzly",
 		"foggy_drizzly_B", "cloudy_no_rain", "cloudy_no_rain_B", "cloudy_no_rain_C", "summer_overcast",
 		"summer_overcast_B", "summer_overcast_C", "cloudy_frequent_showers", "cloudy_frequent_showers_B",
-		"foggy_storm_no_rain", "foggy_storm", "foggy_storm_B", "q_M48_foggy_no_rain" },
-	groups = { "clear", "fair", "mist", "cloudy", "overcast", "showers", "brewing", "storm", "passing", "fogday" },
+		"foggy_storm_no_rain", "foggy_storm", "foggy_storm_B", "q_M48_foggy_no_rain", "summer_overcast_B_no_rain" },
+	groups = { "clear", "fair", "mist", "cloudy", "overcast", "showers", "brewing", "storm", "passing", "fogday", "clearing" },
 	regimes = { "high", "warm", "cold", "rear", "inversion" },
 }
 
@@ -363,8 +374,11 @@ local function indoors()
 	return ok and (r == true or r == 1)
 end
 
-local function blendTo(name, blendH)
-	local ok, err = call(EnvironmentModule and EnvironmentModule.BlendTimeOfDay, name, blendH * 3600, false)
+-- The game queues blends: one asked for while another runs starts only when that one is over, and our own hourly re-apply is a
+-- blend of an hour. `force` starts it at once, but first jumps to the end of the running blend: invisible over a re-apply (same
+-- profile), a hard cut in the middle of a real change (findings §42).
+local function blendTo(name, blendH, force)
+	local ok, err = call(EnvironmentModule and EnvironmentModule.BlendTimeOfDay, name, blendH * 3600, force or false)
 	if not ok then log("ERROR BlendTimeOfDay('%s'): %s", name, tostring(err)) end
 	return ok
 end
@@ -378,6 +392,7 @@ local S = M.s
 -- S.profile      active profile set by us, nil = unknown (vanilla or quest weather)
 -- S.nextChangeAt world hours of the next change
 -- S.blendEndsAt  world hours when our current blend is done
+-- S.busyUntil    world hours until when a real blend may run: a change before that waits for its end
 -- S.lastApplyAt  world hours of the last (re-)apply
 -- S.lastTick     world hours at the previous tick
 -- S.wasPaused    world time was paused at the previous tick
@@ -418,8 +433,12 @@ local function regime() return REGIME_BY_ID[S.regime] or REGIME_BY_ID.high end
 -- Drizzle (rain override)
 ----------------------------------------------------------------------------------------------
 
-local DRIZZLE_PROFILE = {}
-for _, n in ipairs(DRIZZLE.profiles) do DRIZZLE_PROFILE[n] = true end
+local DRIZZLE_PROFILE, DRIZZLE_GREY = {}, {}
+for _, n in ipairs(DRIZZLE.profiles) do DRIZZLE_PROFILE[n] = "grey" end
+for _, n in ipairs(DRIZZLE.sunny) do DRIZZLE_PROFILE[n] = "sunny" end
+for _, n in ipairs(DRIZZLE.profiles) do
+	if DRIZZLE_PROFILE[n] == "grey" then DRIZZLE_GREY[#DRIZZLE_GREY + 1] = n end
+end
 
 local function overrideNow()
 	local ok, v = pcall(System.GetCVar, RAIN_CVAR)
@@ -500,14 +519,19 @@ local function dzEnd(now, why)
 end
 
 -- Plan drizzle for a profile applied at `now` whose blend ends at `blendEnd` and that holds
--- until `changeAt`. `force` = mw_drizzle now: start now, no roll, push the next change if needed.
+-- until `changeAt`. `force` = mw_drizzle now: start at `blendEnd`, no roll, push the next change if needed.
 local function dzPlan(now, name, blendEnd, changeAt, force)
 	if not S.drizzleOn or S.locked or S.dz or not DRIZZLE_PROFILE[name] then return false end
+	local startAt = force and math.max(now, blendEnd) or (blendEnd + rand(DRIZZLE.delay[1], DRIZZLE.delay[2]))
+	local dark = inWindow(hourOf(startAt), DRIZZLE.dark[1], DRIZZLE.dark[2])
+	if DRIZZLE_PROFILE[name] == "sunny" then
+		if not dark then return false end
+		changeAt = math.min(changeAt, startAt + (DRIZZLE.dark[2] - hourOf(startAt)) % 24) -- over before the sun is up
+	end
 	if not force then
-		local c = DRIZZLE.chance[S.regime or "high"] or 0
+		local c = (dark and DRIZZLE.chance or DRIZZLE.chanceDay)[S.regime or "high"] or 0
 		if math.random() >= c then return false end
 	end
-	local startAt = force and now or (blendEnd + rand(DRIZZLE.delay[1], DRIZZLE.delay[2]))
 	local rampIn = rand(DRIZZLE.rampIn[1], DRIZZLE.rampIn[2])
 	local rampOut = rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
 	local plateau = rand(DRIZZLE.plateau[1], DRIZZLE.plateau[2])
@@ -742,10 +766,13 @@ end
 local function apply(name, blendH, reason, now, holdH, groupId)
 	local info = PROFILE[name]
 	local g = GROUP_BY_ID[groupId or info.group]
-	local hold = holdH or holdFor(g, now + blendH)
+	-- when the game starts this blend: at once, or after the running one. From an unknown weather vanilla may be blending: never forced
+	local known = S.profile ~= nil
+	local start = known and blendH > 0 and math.max(now, S.busyUntil or 0) or now
+	local hold = holdH or holdFor(g, start + blendH)
 	-- a running drizzle ramps down first: the new profile may rain itself (no overlap, PLAN step 1)
 	dzEnd(now, "weather change")
-	if not blendTo(name, blendH) then
+	if not blendTo(name, blendH, blendH == 0 or (known and start == now)) then
 		-- try again later, not on every tick (the error would fill the log every few seconds)
 		S.queue = nil
 		S.nextChangeAt = now + 0.5
@@ -755,14 +782,17 @@ local function apply(name, blendH, reason, now, holdH, groupId)
 	local from = S.profile or "unknown"
 	S.profile, S.group = name, g.id
 	S.lastApplyAt = now
-	S.blendEndsAt = now + blendH
-	S.blendStartAt = blendH > 0 and now or nil
+	S.blendEndsAt = start + blendH
+	S.busyUntil = S.blendEndsAt
+	S.blendStartAt = blendH > 0 and start or nil
 	S.nextChangeAt = S.blendEndsAt + hold
 	S.backoff = nil
 	S.rebuildDue = REBUILD_INDOORS
 	log("%s  %s -> %s (%s, %s, %s, blend %.1f h, hold %.1f h, next %s)",
 		clock(now), from, name, reason, S.regime or "-", moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
-	dzPlan(now, name, S.blendEndsAt, S.nextChangeAt)
+	if start > now then log("%s  waits for the running blend, starts %s", clock(now), clock(start)) end
+	-- from an unknown weather nobody knows when the new sky is there: no drizzle, it could fall in the sun
+	if known then dzPlan(now, name, S.blendEndsAt, S.nextChangeAt) end
 end
 
 local function farBlend(name, fromGroup, toGroup)
@@ -892,16 +922,18 @@ local function restore(now)
 	local name, grp = SAVE.profiles[getGlobal("mw_prof")], SAVE.groups[getGlobal("mw_grp")]
 	local nextAt, blendEnd = getGlobal("mw_next"), getGlobal("mw_blend")
 	if name and PROFILE[name] and grp and GROUP_BY_ID[grp]
-		and nextAt >= now - JUMP_H and nextAt - now <= MAX_HOLD_H + MAX_BLEND_H + 1 then
+		and nextAt >= now - JUMP_H and nextAt - now <= MAX_HOLD_H + 2 * MAX_BLEND_H + 1 then
 		S.profile, S.group, S.nextChangeAt = name, grp, nextAt
 		S.blendEndsAt = blendEnd > 0 and math.min(blendEnd, now + MAX_BLEND_H) or now
 		if now < S.blendEndsAt and not timePaused() then
 			-- saved during a blend: blend on to the same profile for the rest of it
 			blendTo(name, S.blendEndsAt - now)
 			S.blendStartAt, S.lastApplyAt = now, now
+			S.busyUntil = S.blendEndsAt
 		else
 			-- re-apply on the first tick: resets vanilla's hold timer and makes sure the profile is ours
 			S.lastApplyAt = now - REAPPLY_H
+			S.busyUntil = now + REAPPLY_H -- if it was not ours, this one is a real blend
 		end
 		got[#got + 1] = string.format("%s (%s)", name, grp)
 	end
@@ -1177,14 +1209,16 @@ function M.Drizzle(line)
 		if S.locked then log("mw_drizzle now: the weather is locked (mw_lock 0)"); return end
 		S.drizzleOn = true
 		dzClear(now, "mw_drizzle now")
-		if not S.profile or not DRIZZLE_PROFILE[S.profile] then
+		local skyAt = now
+		if not S.profile or DRIZZLE_PROFILE[S.profile] ~= "grey" then
 			-- drizzle needs a grey sky without rain of its own: blend there quickly first
-			local name = DRIZZLE.profiles[math.random(#DRIZZLE.profiles)]
+			local name = DRIZZLE_GREY[math.random(#DRIZZLE_GREY)]
 			apply(name, DRIZZLE_NOW_BLEND, "mw_drizzle now", now)
 			if S.profile ~= name then return end -- the game refused the blend (apply logged it)
-			S.dz = nil -- the roll apply may have made; the forced one below starts now
+			S.dz = nil -- the roll apply may have made; the forced one below starts as soon as the sky is grey
+			skyAt = S.blendEndsAt
 		end
-		dzPlan(now, S.profile, now, S.nextChangeAt or now, true)
+		dzPlan(now, S.profile, skyAt, S.nextChangeAt or now, true)
 		return
 	end
 	log("drizzle %s (mw_drizzle on|off|now)", S.drizzleOn and "on" or "off")

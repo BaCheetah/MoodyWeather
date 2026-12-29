@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+- **No more drizzle in sunshine**: the drizzle also fell in three of the game's cloudy weathers that let a lot of sun through by day. By day it now only falls under grey skies; in those three it keeps to the night.
+- **Showers end before the sun comes out**: heavy showers could clear straight into a blue sky while it was still raining. They now run out under a dark, dry overcast first, as storms already did.
+- **Weather changes on time**: the game let most changes wait, for up to a game hour, so the drizzle could start before the sky had turned grey. Changes now begin when they are planned, just as softly as before.
+- **One more grey sky**: that overcast comes with the game but vanilla never picks it on its own. It is also part of the normal weather now, often with drizzle.
+
 ## 1.2.0
 - **Wet Streets Shine**: puddles and wet paving mirror more of the sky, in the rain and while the ground dries. Dry ground looks as before. `mw_shine off` gives the game's look back.
 - **Rain fix**: opening the map or the inventory during a drizzle could leave the rain stuck at a drizzle, even in a storm. The drizzle now waits while the menu is open and goes on afterwards.

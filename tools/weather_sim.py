@@ -121,6 +121,7 @@ class Director:
                 self.blend_of.setdefault(p[0], p[2])
         self.group, self.profile, self.queue = 'fair', None, None
         self.next_change = 0.0
+        self.blend_end = 0.0
         self.fog_roll = self.next_fog_roll(0.0)
         self.regimes = {r['id']: r for r in tables['REGIMES']}
         self.regime = 'high'
@@ -168,12 +169,18 @@ class Director:
                 self.dz[1] = min(self.dz[1], now + self.rng.uniform(*dzr['rampOut']))
                 self.drizzles[-1] = (self.dz[0], self.dz[1], self.drizzles[-1][2])
         self.group, self.profile = gid, name
-        self.next_change = now + blend + hold
+        busy = max(now, self.blend_end)         # the game finishes a running blend first (findings 42)
+        self.blend_end = busy + blend
+        self.next_change = self.blend_end + hold
+        start = self.blend_end + self.rng.uniform(*dzr['delay'])
+        end, h = self.next_change, hour_of(start)
+        dark = in_window(h, *dzr['dark'])
+        if name in dzr['sunny']:        # only in the dark, over before the sun is up
+            end = min(end, start + (dzr['dark'][1] - h) % 24) if dark else start
         if name in dzr['profiles'] and not (self.dz and now < self.dz[1]) \
-                and self.rng.random() < dzr['chance'].get(self.regime, 0):
-            start = now + blend + self.rng.uniform(*dzr['delay'])
+                and self.rng.random() < dzr['chance' if dark else 'chanceDay'].get(self.regime, 0):
             ramp = self.rng.uniform(*dzr['rampIn']) + self.rng.uniform(*dzr['rampOut'])
-            plateau = min(self.rng.uniform(*dzr['plateau']), self.next_change - 0.1 - start - ramp)
+            plateau = min(self.rng.uniform(*dzr['plateau']), end - 0.1 - start - ramp)
             if plateau >= dzr['minPlateau']:
                 self.dz = [start, start + ramp + plateau]
                 self.drizzles.append((self.dz[0], self.dz[1], self.regime))
@@ -335,6 +342,8 @@ def main():
         reg_time = {r: sum(1 for x in regimes if x == r) * STEP for r in rids}
         print('  by weather situation: ' + ', '.join(
             '%s %.1f%%' % (r, 100.0 * sum(e - s0 for s0, e, rr in drizzles if rr == r) / max(reg_time[r], 1)) for r in rids))
+        day = sum(max(0, min(e, (s0 // 24) * 24 + 19) - max(s0, (s0 // 24) * 24 + 7)) for s0, e, _ in drizzles if e <= hours)
+        print('  by day (7-19 h): %.2f h per game day, by night %.2f h' % (day / a.days, (dz_total - day) / a.days))
         rain_groups = ('showers', 'storm')
         rainy = sum(1 for i in range(len(timeline)) if timeline[i] in rain_groups) * STEP
         print('  rain incl. drizzle: %.1f%% of game time (showers/storm groups %.1f%%)'

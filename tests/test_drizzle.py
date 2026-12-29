@@ -4,6 +4,7 @@
 
 While the player menu is open the game holds the rain override at 0 and puts the value it found back when it closes
 (docs/FINDINGS.md section 20). A drizzle must survive that, and none of its values may stay behind.
+It must also never fall in the sun, and real rain has to end before the sun comes (section 41): 1.2.0 fails the last four tests.
 """
 import os
 import random
@@ -24,7 +25,16 @@ System = { LogAlways = function(s) logs[#logs + 1] = s end, GetCVar = function(n
 Script = { SetTimer = function(ms, f) ids = ids + 1; timers[ids] = f; return ids end, KillTimer = function(i) timers[i] = nil end }
 Calendar = { GetWorldDay = function() return math.floor(T / 24) end, GetWorldHourOfDay = function() return T % 24 end,
 	IsWorldTimePaused = function() return false end, GetWorldTimeRatio = function() return 15 end }
-EnvironmentModule = { BlendTimeOfDay = function() end, RebuildClouds = function() end, GetRainIntensity = function()
+-- blends as the game does them (section 42): one asked for while another runs waits for its end; with force it starts at once,
+-- but from the end of the running one (a hard cut, unless that is a re-apply of the same profile)
+sky, waiting, cuts = { from = "?", to = "?", t0 = 0, t1 = 0 }, {}, 0
+function sky_now() while #waiting > 0 and T >= sky.t1 do local w = table.remove(waiting, 1)
+	sky = { from = sky.to, to = w[1], t0 = sky.t1, t1 = sky.t1 + w[2] } end end
+function blend(p, s, force) sky_now()
+	if not force and T < sky.t1 then waiting[#waiting + 1] = { p, s / 3600 } return end
+	if s > 0 and T < sky.t1 and sky.from ~= sky.to then cuts = cuts + 1 end
+	waiting, sky = {}, { from = sky.to, to = p, t0 = T, t1 = T + s / 3600 } end
+EnvironmentModule = { BlendTimeOfDay = blend, RebuildClouds = function() end, GetRainIntensity = function()
 	return cv.wh_env_RainIntensityOverride >= 0 and cv.wh_env_RainIntensityOverride or 0 end }
 Variables = { SetGlobal = function(n, v) globals[n] = v end, GetGlobal = function(n) return globals[n] or 0 end }
 UIAction = { RegisterEventSystemListener = function(t, _, _, fn) listeners[#listeners + 1] = function() t[fn](t) end end }
@@ -38,7 +48,7 @@ TICK = 5 / 3600 * 15        # 5 s of real time in game hours
 class Game:
     """The director with a drizzle that has just been started."""
 
-    def __init__(self, seed=1, ticks=4):
+    def __init__(self, seed=1, ticks=4, sky='summer_overcast'):
         rt = luajit21.LuaRuntime()
         rt.execute(FAKE)
         with open(LUA, encoding='utf-8') as f:
@@ -47,7 +57,7 @@ class Game:
         self.g, self.s = rt.globals(), rt.globals().MoodyWeather.s
         self.g.load()
         self.run(1)
-        self.g.run('mw_set', 'cloudy_no_rain 0')
+        self.g.run('mw_set', sky + ' 0')
         self.g.run('mw_drizzle', 'now')
         self.run(ticks)
 
@@ -133,6 +143,66 @@ def test_menu_at_any_moment():
                 g.until_over()
         g.run(2)
         assert g.rain == -1 and not g.log('hands off'), 'seed %d: %s' % (seed, g.rain)
+
+
+SUNNY = ('cloudy_no_rain', 'cloudy_no_rain_B', 'cloudy_no_rain_C')     # the sun between the clouds by day
+
+
+def test_never_in_the_sun():
+    wet = {}
+    for seed in range(4):
+        g = Game(seed, ticks=0)
+        g.g.run('mw_drizzle', 'on')
+        for _ in range(100 * 24 * 5):                   # 100 game days in steps of 12 game minutes
+            g.g.step(0.2)
+            now = g.g['T']
+            g.g.sky_now()
+            s = g.g.sky
+            if g.rain > 0:                              # the sky as the game shows it; an early change ramps the drizzle down in 0.3 h
+                day = 5.7 < now % 24 < 20.5             # one step after the sun is up at the most
+                for name in {s['to'], s['from']} if s['t0'] + 0.5 < now < s['t1'] else {s['from'] if now < s['t1'] else s['to']}:
+                    wet[(name, day)] = wet.get((name, day), 0) + 1
+    for name in SUNNY:
+        assert (name, True) not in wet, '%s: %.1f h of drizzle in the sun' % (name, wet[(name, True)] * 0.2)
+        assert wet.get((name, False)), name + ': no drizzle at night any more'
+    for name in ('summer_overcast', 'summer_overcast_B_no_rain'):
+        assert wet.get((name, True)), name + ': no drizzle by day'
+
+
+def test_the_sky_follows_the_plan():
+    """once the director takes a blend for finished the game shows that profile, and no change is a hard cut"""
+    for seed in range(4):
+        g, late = Game(seed, ticks=0), 0
+        for _ in range(100 * 24 * 5):
+            g.g.step(0.2)
+            g.g.sky_now()
+            now, s = g.g['T'], g.g.sky
+            if g.s.profile and now >= g.s.blendEndsAt + 0.01 and (s['to'] != g.s.profile or (now < s['t1'] and s['from'] != s['to'])):
+                late += 1
+        assert g.g.cuts == 0, '%d hard cuts' % g.g.cuts
+        assert late == 0, '%.0f h in 100 days under another sky than planned' % (late * 0.2)
+
+
+def test_rain_ends_before_the_sun():
+    """showers and storms leave through a dry, dark sky, never straight into a bright one"""
+    left = {}
+    for seed in range(4):
+        g, group = Game(seed, ticks=0), None
+        for _ in range(100 * 24 * 5):
+            g.g.step(0.2)
+            if group in ('showers', 'storm') and g.s.group != group:
+                left[(group, g.s.group)] = left.get((group, g.s.group), 0) + 1
+            group = g.s.group
+    assert not [k for k in left if k[1] in ('clear', 'fair', 'cloudy')], left
+    assert left.get(('showers', 'clearing')) and left.get(('storm', 'passing')), left
+
+
+def test_now_takes_a_grey_sky():
+    for seed in range(20):
+        g = Game(seed, ticks=4, sky='cloudy_no_rain')   # asks for one in the sun at 14:00
+        assert g.s.profile not in SUNNY and g.rain == -1, 'rain before the sky is grey'
+        g.run(12)
+        assert g.rain > 0
 
 
 if __name__ == '__main__':

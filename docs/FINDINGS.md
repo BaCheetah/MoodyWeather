@@ -657,9 +657,99 @@ Question: can the director put its state (profile, group, regime, next change) i
 - **User**: value 1 (built in on 2026-12-25) is too strong, it lightens the whole street. Of the steps 2 (game) / 1.5 / 1.35 / 1.25 / 1.15 / 1 the choice is **1.5**. Built in for 1.2.0.
 - **The shine is a reflection of what is on the screen** (screen space reflections): with the sky out of the picture there is nothing to mirror. The same strip of wet lane from one place, camera pitch +4 / -7 / -24 degrees, nits:
   value 2 (game) 3.2 / 2.7 / 1.0, 1.5 8.3 / 7.1 / 1.4, 1 21.7 / 17.9 / 2.5. So the game drops to a third, 1.5 to a sixth, 1 to a ninth. Wet mud beside it: 0.6 / 0.5 / 0.3, 1.5 / 1.0 / 0.3, 4.8 / 2.7 / 0.4.
-  No value cures it, a lower strength hides it better. A cure would be a shader change (the sky as a fallback for rays that leave the picture).
+  No value of this dial cures it, a lower strength hides it better (another dial does, section 40). A cure would be a shader change (the sky as a fallback for rays that leave the picture).
 - **Cost: none** (12:40-12:48, MoodyBench A/B, 6 s phases, empty country road, 2560x1440): in full rain -0.10 and -0.12 ms with 1.5, the control 2 against 2 -0.10; on dry ground +0.01, control -0.01. In the lane by the church the first
   readings were +0.52 (value 1) and -0.50 (1.5), but its control reads -0.48: people and lightning, not the shine.
 - **Not the shine: the lane by the church gets four times darker two metres to the left** (user's shots, median 4.3 -> 1.0 nits, the sky the same). The game takes the camera for "indoors" there and multiplies the sky's part of the
   bounce light by 0.2 (`e_svoTI_IndoorSkyMultiplier`, sun 0.3). With both at 1 the two places are level (3.9 and 4.3). Seen with our mods' values off, so it is the game's own; a case for MoodyLight, whose own inside test says "outside" there.
 
+## 40. The wet shine can stay when you look down: `e_svoTI_SpecularAmplifier` (2026-12-26 18:58-19:14, night 20, MoodyBot, game's shaders read, then measured)
+- **Why it goes** (`Reflection.cfi`, `TiledShading.cfi`): the reflected ray is followed on the screen only. When it leaves the picture at the top it counts as no hit, and the pixel keeps what stood there before: the light of the environment probe, a
+  prepared picture of the surroundings, far darker than the real sky. The strength of the screen part (`r_SSReflEnvBRDFPowWH`) has no say in that.
+- **`e_svoTI_SpecularAmplifier` (start 1) multiplies exactly this stand-in**, before the screen reflection is laid over it. So it only shows where the screen reflection is missing.
+- Church lane, view of section 39, shine 1.5, rain 1.0, the 20 % of the ground that shine most, nits looking up (+4 degrees) / down (-24): 1 (game) 4.9 / 0.94 = 19 % left, 1.5 5.3 / 1.33, 2 5.1 / 1.92 = 38 %, 3 5.2 / 2.89 = 55 %, **4 5.6 / 3.65 = 65 %**. Looking up does not change
+  beyond the drift (the same view again ten minutes wetter: 7.9 with 1, 8.5 with 4).
+- Another view of the lane (yaw 180): with 4 looking down 14.5 -> 22.1, straight ahead 14.3 -> 15.1. There the shine hardly drops without it, the size of the fault depends on the view.
+- Market: ground in the lower third 3.0 -> 3.4 (2) / 4.1 (3) / 4.6 (4), walls the same. Village road: ground 4.6 -> 4.7 / 4.9 / 5.1, walls the same with 2 and 3 (the 4 has a flash of lightning in it).
+- Only a multiplier, no extra pass: no cost expected, not measured. `e_svoTI_HighGlossOcclusion` and `r_ssdoAmountReflection` change nothing useful here.
+- **Side effects, one place each** (19:16-19:21, start / 2 / 4 / start, median of the picture): hall by day x0.99 / x1.02, tavern at night x0.95 / x0.90 (flickering lights), lanterns in the rain at 22 h x0.90 / x0.92 (torches passing), church lane dry in the sun x1.02 / **x1.05**. No room and no night gets brighter.
+- **Metal reacts far stronger than the ground** (2026-12-28 01:59-02:48, MoodyBot night 21, a guard of our own with helmet, mail and arm plates, shine 1.5, start pictures in between, everything back to the start value within 2 % on the ground; the man moves, so his numbers are rough):
+
+  | place, 13 h | ground, 1.5 / 2 / 3 / 4 | brightest steel, 1.5 / 2 / 3 / 4 |
+  |---|---|---|
+  | market, storm with rain 1.0 | x1.3 / x1.6 / x2.0 / - | 6 -> 9-14 / 8-9 / 11-16 nits / - |
+  | church lane, the same rain, very dark | x1.1 / x1.25 / x1.6-1.9 / x2-2.6 | - / - / 0.5 -> 3-4 / 0.5 -> 5-8 nits |
+  | market, dry and sunny | x1.09 / x1.18 / x1.32 / - | x1.13 / x1.22 / x1.44 / - |
+  | church lane, dry, in the shade | - / - / x1.2 / x1.3, **ground turns bluish** | - / - / x2 / x3-5 |
+  | hall | no change up to 4 | no change up to 4 |
+
+  In the sun the steel only looks better polished. **In the rain the helmet turns white from 2 on** and is the brightest thing in a dark street (picture: MoodyBot `reports/night21/shine_steel.jpg`, start / 2 / 3). So the value that saves the shine when looking down (3 or 4) is too much for metal; 1.5 is hardly
+  seen on either. **Answer: only in the rain, if at all, and not above 2**, where the ground keeps 38 % instead of 19 % of its shine. A dial that spares metal would have to sit in the shader.
+- Henry's own sword did not show up in the pictures (drawn, but not in view), left out: steel is steel.
+- **Not known yet**: the frame time. Not built in. For the user's eye: tour `showcase/down_tour.toml` (1 / 2 / 3 / 4, no special build), keys and steps tried in the game.
+
+## 41. Rain in sunshine: the drizzle runs on sunny profiles, and heavy showers clear too fast (2026-12-28, player report on 1.x with MoodyRain and MoodyClouds, offline: vanilla curves, `tools/weather_sim.py`, old pictures; then in game)
+- **Cause: `DRIZZLE.profiles` holds `cloudy_no_rain` and `cloudy_no_rain_B`, taken for grey because of their name and cloudiness (0.6 / 0.63). They are not.** `Sun intensity` at 10 / 13 / 16 h:
+
+  | profile | 10 h | 13 h | 16 h | sky at 13 h (MoodyBot `notes/matrix/baseline`) |
+  |---|---|---|---|---|
+  | `cloudless_sunny` | 95100 | 110000 | 96400 | clear |
+  | **`cloudy_no_rain`** | 60000 | **80000** | 60000 | white cumulus, blue sky between |
+  | **`cloudy_no_rain_B`** | 62000 | **80000** | 62000 | the same, more blue |
+  | `summer_overcast` | 24000 | 30000 | 24000 | closed grey deck |
+  | `cloudy_no_rain_C` | 16500 | 23000 | 16500 | dark deck, few gaps (other views: many, see below) |
+  | `cloudy_frequent_showers` / `_B` | 3250 / 3100 | 4500 / 4000 | 3250 / 3100 | dark |
+  | `summer_overcast_B` / `_C`, storms | 58-2000 | 70-2000 | 58-2000 | dark |
+
+  So the game's own rain profiles have 4 % of the clear sun at most; our drizzle falls at up to 73 %.
+- **How often** (3000 simulated days): 66 % of the daytime drizzle (7-19 h) is on these two, one such drizzle every 8.8 game days. In the kcd.log files of this machine: 39 of 52 planned drizzles.
+- **Fix, built for 1.2.1** (2026-12-28 evening): `DRIZZLE.sunny` = the three `cloudy_no_rain*`, there the drizzle only runs within the clock hours `dark` (20:30-5:30, sun at most 500); by day it needs `summer_overcast` or `summer_overcast_B_no_rain`.
+  `chanceDay` is about twice `chance`, because fewer skies fit. Simulation over 6000 game days: drizzle by day 0.27 -> 0.19 h per game day (none of it in the sun any more, before at least two thirds), by night 0.24 -> 0.23 h, one every 4.1 instead of 3.4 game days.
+- **Looked at in game** (18:40-18:44, MoodyBot `experiments/rain_sun.py look`, meadow, 9 / 13 / 17 h, override 0.03, towards the sun and away from it, uniform cloud map, MoodyClouds and MoodyLUT on):
+  `cloudy_no_rain` blue sky and white clouds; **`cloudy_no_rain_C` the same field of clouds, only dimmer: blue gaps at every hour, at 9 h the sun stands between the clouds** (the "dark deck, few gaps" of the old picture was one view), so it is out by day too, against the first proposal;
+  `summer_overcast` milky white without blue, flat light; `summer_overcast_B_no_rain` the darkest and most closed one, small pale gaps.
+- **`summer_overcast_B_no_rain` is new in the group `overcast`** (weight 0.2, as `summer_overcast` and `_B`): `summer_overcast_B` without its rain (rain 0 instead of 0.4, fog 3.25 instead of 4.5, wind 2 instead of 1.2, the same LUT). Vanilla never picks it (priority 0). Appended at the end of `SAVE.profiles`.
+- **Second source: the game's own rain over a change into a bright sky, stronger than the drizzle** (measured 18:45-18:58, director off, our 2 h blend, normal time 15x, `experiments/rain_sun.py trail`, rain every 5 s, a picture every quarter of an hour):
+
+  | change | rain at the start | rain by hours into the blend | last rain above 0.05 | sun then |
+  |---|---|---|---|---|
+  | `cloudy_frequent_showers` -> `semicloudy_clear` | 0.29 | 0.24 h 0.21, 0.44 h 0.13, 0.51 h 0.02 | about 0.5 h | about 25000 |
+  | **`cloudy_frequent_showers_B` -> `semicloudy_clear`** | 0.68 | 0.38 h 0.53, 0.59 h 0.01, **0.74 h 0.27, 0.96 h 0.19** | **about 1.0 h** | **about 50000** |
+  | `foggy_storm` -> `cloudy_no_rain` | 0.95 | 0.30 h 0.82, 0.45 h 0.28, 0.60 h 0.37, 0.75 h 0.01 | about 0.7 h | about 28000 |
+
+  In the second one it rains at 0.27 under blue sky with hard shadows on the field (picture at 0.76 h). At the start rain = (probability - 0.3) / 0.7, so 0.5 / 0.8 / 1 give 0.29 / 0.71 / 1; it then falls with the blend and ends when the mixed probability
+  passes 0.3, or sooner where the local clouds are thin (it also comes back once). The storm case looks grey all the way (the picture at 0.75 h has no blue yet).
+  Simulation: a rain profile that ends with the sun above 15000 came about 11 times in 100 game days by day, mostly `showers` -> `cloudy` / `fair`.
+- **Fix, built for 1.2.1**: new group `clearing` (`summer_overcast_B_no_rain`, 1.5 h blend, 0.3-0.8 h hold), the only way from `showers` to `fair` / `cloudy`, and in place of `storm` -> `cloudy`; storms had `passing` for this since 1.0.0.
+  Simulated: 2.0 % of the game time in `clearing`, all other groups within a point, no rain profile goes straight into a bright one any more (test `test_rain_ends_before_the_sun`).
+- **1.1.1 and older had a third one**: a drizzle stuck after the map or inventory (§36) rained under every sky until the game was restarted. Fixed in 1.2.0, so ask for the version first.
+- For players on 1.2.0: `mw_drizzle off` in the console stops the drizzle until the game is closed, not the second source.
+- **Checked in game with the real director** (19:03-19:11, 30x, `experiments/rain_sun.py director`): heavy showers 0.71 -> `clearing` -> `cloudy_no_rain_C`: rain 0.54 at 0.30 h, 0.31 at 0.58 h, 0.03 at 0.87 h, 0 from 1.16 h, the sky dark and closed all the way; the next change came at 1.8 h.
+
+## 42. The game queues blends: most of our changes came up to an hour late (2026-12-28 19:10-19:36, MoodyBot, found because a drizzle still fell under blue sky)
+- **Test**: `BlendTimeOfDay` alone (director off, 72x, uniform map), from `cloudless_sunny` (field 141, mean of an SDR shot) to `summer_overcast_B_no_rain` (51), asked for at 0.2 h with a 0.25 h blend, brightness of the field every few seconds:
+
+  | what ran before | the field turns grey |
+  |---|---|
+  | nothing | 0.2-0.5 h |
+  | **a re-apply of the same profile, 1 h blend (what the director does every hour)** | **1.0-1.3 h: it waits for the end of the re-apply** |
+  | a re-apply with a 0 h blend | 0.2-0.5 h |
+  | another profile, 1 h blend | 1.0-1.3 h, that blend runs to its end first |
+  | re-apply 1 h, then `Force` = true | 0.2-0.5 h, smooth |
+  | another profile halfway (91), then `Force` = true back to sunny | **jumps to the end of the running blend (46) within one shot**, then blends from there |
+  | one running, one waiting, then `Force` = true | at once, the waiting one is dropped |
+
+  So `BlendTimeOfDay` queues, and **`Force` = "do not wait": it ends the running blend at once** (open since §1b).
+- **What it did to us, since 1.0.0**: every hold longer than an hour ends inside a re-apply, so the change started up to 1 h after the log line. In the test game (`tests/test_drizzle.py`) 1.2.0 stands about 10 % of the time under another sky than it plans with. The drizzle is timed on that plan, so it could begin while
+  the old, sunny sky was still there, also on a grey profile. Earlier measurements of our own blends in here (cloud map speed, slant, rain that trails the sky) can carry this delay when a hold came before.
+- **Built for 1.2.1**: a change over a re-apply is forced; a change inside a real blend (a front, the night fog, the console) waits for its end and the plan counts from there (`S.busyUntil`); from an unknown weather (after a load without our state, after a quest) it is never forced, vanilla may be blending, and no drizzle
+  is rolled for that one change. `mw_drizzle now` waits for the grey sky. Test `test_the_sky_follows_the_plan`: no hour under another sky, no hard cut.
+- **In game** (19:28-19:36): sunny held over a re-apply, then a 0.25 h change: 132 -> 51 within 0.28 h of the command. Held for 7 game hours at 100x afterwards (`summer_overcast_B_no_rain`, no HoldTime of its own): 48-55 all the way, vanilla never took over, so forcing does not break the hold of §1f.
+  `mw_drizzle now` in the sun: rain starts 0.26 h later, under the grey sky.
+
+## 43. "Volumetric Fog" / "Morning Fogs Weather" (Nexus 3765, file 2, 8.1.2-test) is not the rain in sunshine: read, not run (2026-12-29, the player of §41 suspected it)
+- It ships `mission_mission0.xml` for all three levels, no script, no table, no cvar. Compared with the vanilla files of 1.5: everything outside `<TimeOfDay>` is identical, and the changes are the same in all three levels.
+- **All 54 curves for rain, clouds, sun, sky and wind are identical in all 32 vanilla profiles**, so where it rains and how bright the sky is then stays the same. It cannot cause rain in sunshine, and taking it out cannot cure it.
+- What it changes: only the 42 fog variables. `Volumetric fog 2: Global fog density` 15 from 04:30 to 07:00 in every profile (at 06:00 vanilla has 2-13 in the weathers we use, only `foggy_drizzly_B` has 15 anyway), back to vanilla by 07:30; **15 all day in every rain profile** (vanilla 3-8). Quest profiles are changed too: morning fog in all, `q_M02_dark_woods` 0 -> 15 all day.
+- Priorities for the vanilla draw: `foggy_storm` 0.3 -> 0.2, `foggy_storm_B` 0.2 -> 0, `foggy_drizzly` 0.1 -> 0.2, `cloudless_sunny` 0.2 -> 0.1, and a new `cloudy_frequent_showers_C` (0.2, a copy of `cloudy_frequent_showers` at the end of the list). Vanilla's rain share by priority stays 0.33 -> 0.32. MoodyWeather draws by its own weights, so none of this counts while it runs.
+- **Together with MoodyWeather**: no file in common (our pak holds one Lua script), the load order does not matter, profile names and hold times are unchanged. The visible result is their fog under our weather: thick fog every morning, also on clear days, and thick fog in every rain. A matter of taste, not a fault.

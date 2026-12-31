@@ -65,3 +65,4 @@ LINKS
   MoodyRain     https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064
   MoodyClouds   https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106
   MoodyLUT      https://www.nexusmods.com/kingdomcomedeliverance2/mods/4188
+  MoodyLight    https://www.nexusmods.com/kingdomcomedeliverance2/mods/4319

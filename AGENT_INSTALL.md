@@ -14,7 +14,7 @@ If you are a person: you do not need this file. Each mod's zip has a README.txt 
 | MoodyClouds | volumetric clouds | engine pak | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106 |
 | MoodyWeather | weather director (changes, drizzle) | `Mods` folder mod | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4108 |
 | MoodyLUT | calm colours, deep nights on HDR displays | `Mods` folder mod | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4188 |
-| MoodyLight | light in dark rooms, no daylight through walls | both in one zip | linked at the top of https://github.com/BaCheetah/MoodyLight (no link there: not released yet) |
+| MoodyLight | light in dark rooms, no daylight through walls | both in one zip | https://www.nexusmods.com/kingdomcomedeliverance2/mods/4319 |
 
 All five work on their own and together. With MoodyWeather, use MoodyRain 1.2.0 or newer: it draws the
 drizzle as fine rain, and its rain slant follows the weather.

@@ -92,7 +92,7 @@ Works with mods that change how weather looks (rain, clouds, sky) and with regul
 <details>
 <summary><b>Let an AI assistant do it</b></summary>
 
-Download the zip, then give an assistant that can work with files on your PC this sentence. The [guide](AGENT_INSTALL.md) covers MoodyRain, MoodyClouds, MoodyWeather and MoodyLUT: it uses only the zips from Nexus, touches only the mods' own files and backs up what it edits.
+Download the zip, then give an assistant that can work with files on your PC this sentence. The [guide](AGENT_INSTALL.md) covers MoodyRain, MoodyClouds, MoodyWeather, MoodyLUT and MoodyLight: it uses only the zips from Nexus, touches only the mods' own files and backs up what it edits.
 
 > Install MoodyWeather for Kingdom Come: Deliverance II from the zip in my Downloads folder, following https://github.com/BaCheetah/MoodyWeather/blob/main/AGENT_INSTALL.md
 
@@ -154,6 +154,7 @@ Made to be played together, each one works on its own.
 | [**MoodyRain**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4064) ([source](https://github.com/BaCheetah/MoodyRain)) | rain made of single drops, from fine drizzle to a downpour |
 | [**MoodyClouds**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4106) ([source](https://github.com/BaCheetah/MoodyClouds)) | volumetric clouds with bodies, glowing edges and storm towers |
 | [**MoodyLUT**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4188) ([source](https://github.com/BaCheetah/MoodyLUT)) | calm colours and deep nights, made for HDR OLED, the colours on SDR too |
+| [**MoodyLight**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4319) ([source](https://github.com/BaCheetah/MoodyLight)) | dark rooms you can read, no daylight leaking through walls |
 
 ## Build it yourself
 

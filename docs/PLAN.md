@@ -239,5 +239,5 @@ Built (0.6.0, first in-game test passed, findings §16; still open: natural driz
 
 ## Open decisions
 - Repo: MoodyWeather separate, MoodyRain stays independent (current).
-- Persistence: built 2026-12-04 (`SAVE` in the director): profile, group, weather situation and schedule as game script globals `mw_*` in the save, numbers only (findings §22/§23). A load restores them; a save mid-blend blends on for the rest. Not kept: drizzle plan, flash storm queue, fog roll time, `mw_off`/`mw_lock`/`mw_drizzle` (per session). kcd2db not needed.
+- Persistence: built 2026-12-04 (`SAVE` in the director): profile, group, weather situation and schedule as game script globals `mw_*` in the save, numbers only (findings §22/§23). A load restores them; a save mid-blend blends on for the rest. Since 1.2.2 also the dice, the next change without a profile, the wait after a quest scene, flash storm steps, fog roll time and drizzle: the same save brings the same weather (findings §45). Not kept: `mw_off`/`mw_lock`/`mw_drizzle` (per session). kcd2db not needed.
 - UI: console first, menu maybe later.

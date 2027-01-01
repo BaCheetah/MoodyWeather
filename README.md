@@ -67,7 +67,7 @@ In quest scenes, after cutscenes and after fast travel the director steps back a
 > - **Drizzle has no sound of its own.** The game plays single big drops at that strength; a script mod cannot change that.
 > - **Nothing to fear for your settings or saves.** No graphics option is touched, and you can add or remove it at any time.
 
-Works with mods that change how weather looks (rain, clouds, sky) and with regular `Mods` folder mods.
+Works with mods that change how weather looks (rain, clouds, sky) and with regular `Mods` folder mods. **Playing with a mod that slows down time?** The weather follows the game's clock, so it slows down too: in real time one weather can last for hours. Type `mw_pace auto` once in the console and it changes as often as usual.
 
 ## Install
 
@@ -111,9 +111,10 @@ Optional. Open it with `~`.
 | `mw_lock [0\|1]` | hold the current weather |
 | `mw_drizzle [on\|off\|now]` | drizzle on, off, or right now under a grey sky |
 | `mw_shine [on\|off]` | wet streets that mirror the sky, or the game's own look |
+| `mw_pace [auto\|off\|1-15]` | faster weather for mods that slow down time; `auto` = as often as without such a mod |
 | `mw_off / mw_on` | hand the weather back to vanilla / take it over again |
 
-These switches last until you quit the game. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
+`mw_pace` is kept in your saves, the other switches last until you quit the game. Every decision is logged to `kcd.log` with the tag `[MoodyWeather]`.
 
 ## The full list
 
@@ -135,7 +136,7 @@ These switches last until you quit the game. Every decision is logged to `kcd.lo
 - Storms lean the rain more, fog lets it fall steeper, changing smoothly with the weather (the whole slant with MoodyRain 1.2.0 or newer).
 
 **Under the hood**
-- A save keeps the weather plan, so loading continues the same weather. A drizzle or flash storm in progress is not kept.
+- A save keeps the weather and what comes next: load it again and the same storm comes, a drizzle goes on. A quest scene that runs differently can change the plan. Want other weather after a load? `mw_next`.
 - A save made without the mod continues from whatever weather is there.
 - Clouds are rebuilt only while you are indoors, where you cannot see the jump.
 - The shine of wet ground is one look value of the game's own screen reflections, `mw_shine off` or `mw_off` puts it back. They mirror what is on your screen, so the shine fades when you look down and the sky leaves the picture. The game does the same, only fainter.

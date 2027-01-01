@@ -112,11 +112,21 @@ def test_menu_over_the_end():
 def test_let_go_in_the_menu():
     def jump(g):
         g.g['T'] += 3                                   # fast travel from the map
-    for name, inside in (('mw_off', lambda g: g.g.run('mw_off')), ('fast travel', jump), ('load', lambda g: g.g.load()),
+
+    def load_dry(g):                                    # a save in which it does not drizzle
+        for k in list(g.g['globals'].keys()):
+            g.g['globals'][k] = None
+        g.g.load()
+    for name, inside in (('mw_off', lambda g: g.g.run('mw_off')), ('fast travel', jump), ('load', load_dry),
                          ('mw_drizzle off', lambda g: g.g.run('mw_drizzle', 'off'))):
         g = Game()
         g.menu(2, lambda: inside(g))
         assert g.rain == -1 and g.s.dzBack is None, name
+    g = Game()                                          # a save in which it does (section 45): it goes on, and ends
+    g.menu(2, lambda: g.g.load())
+    assert 0.01 < g.rain < 0.031 and g.s.dzBack is None, g.rain
+    g.until_over()
+    assert g.rain == -1
 
 
 def test_quest_value_is_left_alone():

@@ -15,14 +15,15 @@
 --     seconds: a pause up to SHORT_PAUSE_S keeps our profile and schedule.
 --   * Timers die when a save is loaded (§1d): re-armed on every OnGameplayStarted.
 --   * The state (profile, situation, schedule) rides along in the save as game script globals (§23, SAVE):
---     a load continues the weather the director had at that save instead of starting from "unknown".
+--     a load continues the weather the director had at that save instead of starting from "unknown". So do the dice (§45):
+--     the weather to come belongs to the save too, the same save loaded twice brings the same storm.
 --
 --   * Drizzle: light rain through the engine's rain override on grey profiles without rain (DRIZZLE).
 --   * Never listen for UI elements (UIAction.RegisterElementListener): the listeners run on the render
 --     thread and crashed the game's Lua (findings §28).
 --
 -- Console: mw_status, mw_set <profile> [blend_h], mw_next, mw_regime <id>, mw_lock [0|1], mw_off, mw_on,
---          mw_drizzle [on|off|now], mw_shine [on|off].
+--          mw_drizzle [on|off|now], mw_shine [on|off], mw_pace [auto|off|1-15].
 -- Log tag in kcd.log: [MoodyWeather].
 
 MoodyWeather = MoodyWeather or {}
@@ -226,7 +227,11 @@ local WET_RAIN = 0.3            -- rain intensity above which "unknown" counts a
 -- names are saved in the .whs and hold numbers only, so names are stored as an index into these lists.
 -- APPEND ONLY: a save holds the index, so never reorder or remove an entry (a new profile goes at the end).
 -- Globals: mw_v (format), mw_prof, mw_grp, mw_reg (index, 0 = none), mw_regend, mw_next, mw_blend,
--- mw_rain (world hours, 0 = none). A save without them (older version, mod newly installed) reads 0 = unknown.
+-- mw_rain (world hours, 0 = none), mw_pace (setting: 0 = off, -1 = auto, else the factor), mw_pacef (the factor the
+-- schedule was made with), mw_dice1-3 (the dice), mw_fog (next fog roll), mw_wait (1 = backed off), mw_flash (flash storm
+-- steps left), mw_dz1-6 (drizzle: startAt, inEnd, holdEnd, outEnd, peak, outFrom; 0 = none), mw_plan (end of the blend by the
+-- plan: earlier than mw_blend when the blend had to wait for another one).
+-- A save without them (older version, mod newly installed) reads 0 = unknown / off.
 -- false = never write or read them.
 local SAVE = {
 	version = 1,
@@ -243,9 +248,16 @@ local REAPPLY_H = 1             -- re-apply the active profile this often (findi
 local MAX_BLEND_H = 2           -- cap, stays below the shortest vanilla blend+hold (2.5 h)
 local FAR_STEP_BLEND = 1.5      -- blend factor for a two-step change
 local JUMP_H = 1                -- more game time than this between two ticks = time jump
-local AFTER_LOAD_H = { 0.5, 2 } -- first change after a load
+local AFTER_LOAD_H = { 0.5, 2 } -- first change after a load of a save without a schedule
 local AFTER_QUEST_H = { 2, 4 }  -- wait after a quest scene / time jump before changing
 local SHORT_PAUSE_S = 60        -- shorter world time pauses (dialogues) keep profile and schedule
+
+-- The clock. The game runs 15 game seconds per real second; mods slow it, down to 1 = real time (findings §44). All lengths in
+-- here are game hours, so the weather then lasts longer in real time, as the days do. That stays the default; mw_pace makes it
+-- change faster: every length (holds, blends, situations, drizzle) is divided by S.pace. Clock times (night fog and its
+-- burn-off, moods, drizzle in the dark) stay clock times. "auto" = as often in real time as with the game's own clock.
+local GAME_CLOCK = 15
+local MAX_PACE = 15
 
 ----------------------------------------------------------------------------------------------
 -- Helpers
@@ -291,19 +303,37 @@ end
 
 pcall(function() math.randomseed(os.time()) end)
 
-local function rand(lo, hi) return lo + math.random() * (hi - lo) end
+-- The dice: three small numbers that go into the save, so loading it again brings the same weather (findings §45). Wichmann-Hill:
+-- every product stays below 2^24, exact in the game's single-precision numbers. Every draw of the director goes through here.
+local DICE = { { 171, 30269 }, { 172, 30307 }, { 170, 30323 } }
 
+local function dice()
+	local d = M.s.dice
+	if not d then
+		d = { math.random(30000), math.random(30000), math.random(30000) }
+		M.s.dice = d
+	end
+	local r = 0
+	for i, g in ipairs(DICE) do
+		d[i] = (d[i] * g[1]) % g[2]
+		r = r + d[i] / g[2]
+	end
+	return r % 1
+end
+
+local function rand(lo, hi) return lo + dice() * (hi - lo) end
+
+-- In a fixed order: pairs() may have another one after a restart, and the same dice would mean another weather.
 local function weighted(map)
-	local total = 0
-	for _, w in pairs(map) do total = total + w end
-	local r = math.random() * total
-	local last
-	for k, w in pairs(map) do
-		last = k
-		r = r - w
+	local keys, total = {}, 0
+	for k, w in pairs(map) do keys[#keys + 1], total = k, total + w end
+	table.sort(keys)
+	local r = dice() * total
+	for _, k in ipairs(keys) do
+		r = r - map[k]
 		if r <= 0 then return k end
 	end
-	return last
+	return keys[#keys]
 end
 
 local function call(fn, ...)
@@ -363,6 +393,13 @@ local function rain()
 	return ok and tonumber(r) or 0
 end
 
+-- Game seconds per real second right now (the time wheel runs it up), nil = unknown or standing still.
+local function clockRate()
+	local ok, r = call(Calendar and Calendar.GetWorldTimeRatio)
+	r = ok and tonumber(r) or 0
+	return r > 0 and r or nil
+end
+
 -- Player inside a building (an area with the label "interior").
 local function indoors()
 	local p = player
@@ -392,6 +429,7 @@ local S = M.s
 -- S.profile      active profile set by us, nil = unknown (vanilla or quest weather)
 -- S.nextChangeAt world hours of the next change
 -- S.blendEndsAt  world hours when our current blend is done
+-- S.planEndsAt   the same by the plan, without the lag of a look that came late (asleep), see dueAt
 -- S.busyUntil    world hours until when a real blend may run: a change before that waits for its end
 -- S.lastApplyAt  world hours of the last (re-)apply
 -- S.lastTick     world hours at the previous tick
@@ -419,7 +457,12 @@ local S = M.s
 -- S.rwNow        slant wind we ease towards the group's (m/s), S.rwAt when it was last moved
 -- S.rwLast       last value we wrote to RAIN_WIND.cvar
 -- S.dzBack       drizzle value we let go while the player menu held the override at 0 (nil = none), see dzBack
+-- S.dice         the three numbers of the dice (nil = not rolled yet), see dice
 -- S.saved        values last written to the save globals (SAVE), reset on every load
+-- S.paceSet      mw_pace: 0 = off, -1 = auto, else the factor; S.paceTyped: set in this session, wins over the save's
+-- S.pace         factor in use: our lengths are divided by it (nil = 1)
+-- S.slow         how much slower than the game's own clock the clock runs in normal play (nil = 1)
+-- S.lastRate     clock rate at the previous tick, S.lastReal os.clock() then
 
 if S.enabled == nil then S.enabled = true end
 if S.drizzleOn == nil then S.drizzleOn = true end
@@ -428,6 +471,41 @@ local REGIME_BY_ID = {}
 for _, r in ipairs(REGIMES) do REGIME_BY_ID[r.id] = r end
 
 local function regime() return REGIME_BY_ID[S.regime] or REGIME_BY_ID.high end
+
+local function paced(h) return h / (S.pace or 1) end
+
+-- The hour something due at `t` is planned from: that hour, not the one of the look that found it. Asleep the looks are up to half an hour
+-- apart; planned from them the same save would bring another weather asleep than awake (findings §45). Long overdue (lock, off) = now.
+local function dueAt(t, now) return t and t <= now and now - t <= JUMP_H and t or now end
+
+local function paceGoal()
+	local p = S.paceSet or 0
+	if p < 0 then p = S.slow or 1 end
+	return math.max(1, math.min(MAX_PACE, p))
+end
+
+-- Take over a new factor: what is left of the hold and the situation shrinks or grows with it. A running blend is the game's
+-- and keeps its length, mist keeps its clock time.
+local function repace(now)
+	local new, old = paceGoal(), S.pace or 1
+	S.pace = new
+	if math.abs(new - old) < 0.001 then return end
+	local function scale(t) return t and t > now and now + (t - now) * old / new or t end
+	S.regimeEndsAt = scale(S.regimeEndsAt)
+	if not (S.profile and GROUP_BY_ID[S.group].holdUntil) then
+		S.nextChangeAt = scale(S.nextChangeAt)
+		if S.nextChangeAt and S.profile then S.nextChangeAt = math.max(S.nextChangeAt, S.blendEndsAt or now) end
+	end
+	log("%s  pace x%.3g (was x%.3g), next change %s", clock(now), new, old, clock(S.nextChangeAt))
+end
+
+-- Once per tick: how slow is the clock? Only a rate seen twice in a row counts, a mod may set its own a moment after a load.
+-- Above the game's own rate the time wheel is turning: no news about normal play.
+local function clockTick(now)
+	local r = clockRate()
+	if r and r <= GAME_CLOCK and r == S.lastRate then S.slow = GAME_CLOCK / r end
+	repace(now)
+end
 
 ----------------------------------------------------------------------------------------------
 -- Drizzle (rain override)
@@ -512,17 +590,26 @@ local function dzEnd(now, why)
 		return
 	end
 	if now >= d.holdEnd then return end -- already ramping down
+	local ramp = d.outEnd - d.holdEnd -- its own: no dice here, whether it still falls depends on the look
 	d.outFrom = S.dzLast or DRIZZLE.floor
 	d.inEnd, d.holdEnd = now, now
-	d.outEnd = now + rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
+	d.outEnd = now + ramp
 	log("%s  drizzle ramps down (%s), off %s", clock(now), why, clock(d.outEnd))
 end
 
 -- Plan drizzle for a profile applied at `now` whose blend ends at `blendEnd` and that holds
--- until `changeAt`. `force` = mw_drizzle now: start at `blendEnd`, no roll, push the next change if needed.
-local function dzPlan(now, name, blendEnd, changeAt, force)
-	if not S.drizzleOn or S.locked or S.dz or not DRIZZLE_PROFILE[name] then return false end
-	local startAt = force and math.max(now, blendEnd) or (blendEnd + rand(DRIZZLE.delay[1], DRIZZLE.delay[2]))
+-- until `changeAt`. `planEnd` = the blend's end by the plan; nil = mw_drizzle now: start at `blendEnd`, no roll, push the
+-- next change if needed. All dice are rolled first: the weather after this must not depend on what comes of the drizzle.
+local function dzPlan(now, name, blendEnd, changeAt, planEnd)
+	if not DRIZZLE_PROFILE[name] then return false end
+	local force = not planEnd
+	local delay, roll = paced(rand(DRIZZLE.delay[1], DRIZZLE.delay[2])), dice()
+	local rampIn = paced(rand(DRIZZLE.rampIn[1], DRIZZLE.rampIn[2]))
+	local rampOut = paced(rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2]))
+	local plateau = paced(rand(DRIZZLE.plateau[1], DRIZZLE.plateau[2]))
+	local peak = rand(DRIZZLE.level[1], DRIZZLE.level[2])
+	if not S.drizzleOn or S.locked or S.dz then return false end
+	local startAt = math.max(blendEnd, force and now or planEnd + delay)
 	local dark = inWindow(hourOf(startAt), DRIZZLE.dark[1], DRIZZLE.dark[2])
 	if DRIZZLE_PROFILE[name] == "sunny" then
 		if not dark then return false end
@@ -530,23 +617,20 @@ local function dzPlan(now, name, blendEnd, changeAt, force)
 	end
 	if not force then
 		local c = (dark and DRIZZLE.chance or DRIZZLE.chanceDay)[S.regime or "high"] or 0
-		if math.random() >= c then return false end
+		if roll >= c then return false end
 	end
-	local rampIn = rand(DRIZZLE.rampIn[1], DRIZZLE.rampIn[2])
-	local rampOut = rand(DRIZZLE.rampOut[1], DRIZZLE.rampOut[2])
-	local plateau = rand(DRIZZLE.plateau[1], DRIZZLE.plateau[2])
-	local room = changeAt - 0.1 - startAt - rampIn - rampOut
+	local room = changeAt - paced(0.1) - startAt - rampIn - rampOut
 	if force and room < plateau then
-		S.nextChangeAt = startAt + rampIn + plateau + rampOut + 0.1
+		S.nextChangeAt = startAt + rampIn + plateau + rampOut + paced(0.1)
 		log("%s  drizzle (forced): next change moved to %s", clock(now), clock(S.nextChangeAt))
 	elseif room < plateau then
 		plateau = room
 	end
-	if plateau < DRIZZLE.minPlateau then
+	if plateau < paced(DRIZZLE.minPlateau) then
 		log("%s  drizzle rolled but the hold is too short, skipped", clock(now))
 		return false
 	end
-	local d = { startAt = startAt, peak = rand(DRIZZLE.level[1], DRIZZLE.level[2]) }
+	local d = { startAt = startAt, peak = peak }
 	d.inEnd = startAt + rampIn
 	d.holdEnd = d.inEnd + plateau
 	d.outEnd = d.holdEnd + rampOut
@@ -568,12 +652,12 @@ local function dzTick(now)
 		S.dz, S.dzLast = nil, nil
 		return
 	elseif now < d.inEnd then
-		v = DRIZZLE.floor + (d.peak - DRIZZLE.floor) * (now - d.startAt) / math.max(d.inEnd - d.startAt, 0.01)
+		v = DRIZZLE.floor + (d.peak - DRIZZLE.floor) * (now - d.startAt) / math.max(d.inEnd - d.startAt, 0.001)
 	elseif now < d.holdEnd then
 		v = d.peak
 	else
 		local from = d.outFrom or d.peak
-		v = from + (DRIZZLE.floor - from) * (now - d.holdEnd) / math.max(d.outEnd - d.holdEnd, 0.01)
+		v = from + (DRIZZLE.floor - from) * (now - d.holdEnd) / math.max(d.outEnd - d.holdEnd, 0.001)
 	end
 	if S.dzLast == nil and not d.started then
 		d.started = true
@@ -582,14 +666,15 @@ local function dzTick(now)
 	if S.dzLast == nil or math.abs(v - S.dzLast) >= 0.0005 then dzWrite(v, now) end
 end
 
--- Enter a weather situation now. A front with `kick` pulls the next change closer.
-local function setRegime(id, now, why)
+-- Enter a weather situation now (planned from `at`, dueAt). A front with `kick` pulls the next change closer.
+local function setRegime(id, now, why, at)
 	local r = REGIME_BY_ID[id]
-	S.regime, S.regimeEndsAt = id, now + rand(r.len[1], r.len[2])
+	at = at or now
+	S.regime, S.regimeEndsAt = id, at + paced(rand(r.len[1], r.len[2]))
 	-- no kick when the weather already belongs to the new situation (fog day at an inversion's start)
 	local already = S.profile and S.group and GROUP_BY_ID[S.group].regime == id
 	if r.kick and S.nextChangeAt and not S.locked and not S.backoff and not already then
-		S.nextChangeAt = math.min(S.nextChangeAt, now + rand(r.kick[1], r.kick[2]))
+		S.nextChangeAt = math.min(S.nextChangeAt, at + paced(rand(r.kick[1], r.kick[2])))
 	end
 	log("%s  weather situation: %s (%s, until %s)", clock(now), id, why, clock(S.regimeEndsAt))
 end
@@ -610,9 +695,9 @@ local function holdFor(g, startAt)
 		local untilH = rand(g.holdUntil[1], g.holdUntil[2])
 		local wait = untilH - hourOf(startAt)
 		if wait < 0 then wait = wait + 24 end
-		if wait <= 12 then return math.max(wait, g.hold[1]) end
+		if wait <= 12 then return math.max(wait, paced(g.hold[1])) end
 	end
-	return math.min(rand(g.hold[1], g.hold[2]) * moodAt(startAt).hold * regime().hold, MAX_HOLD_H)
+	return paced(math.min(rand(g.hold[1], g.hold[2]) * moodAt(startAt).hold * regime().hold, MAX_HOLD_H))
 end
 
 -- Next night fog roll after `now`: a random clock time inside NIGHT_FOG.at.
@@ -762,37 +847,38 @@ local function cmTick(now)
 end
 
 -- Apply a profile now and schedule the next change after its blend + a hold
--- (`holdH` given = fixed hold, otherwise from the group and mood).
-local function apply(name, blendH, reason, now, holdH, groupId)
+-- (`holdH` given = fixed hold, otherwise from the group and mood). `at` = the hour this was due (dueAt), nil = now.
+local function apply(name, blendH, reason, now, holdH, groupId, at)
 	local info = PROFILE[name]
 	local g = GROUP_BY_ID[groupId or info.group]
 	-- when the game starts this blend: at once, or after the running one. From an unknown weather vanilla may be blending: never forced
 	local known = S.profile ~= nil
 	local start = known and blendH > 0 and math.max(now, S.busyUntil or 0) or now
-	local hold = holdH or holdFor(g, start + blendH)
+	local planEnd = (known and blendH > 0 and math.max(at or now, S.planEndsAt or 0) or at or now) + blendH
+	local hold = holdH or holdFor(g, planEnd)
 	-- a running drizzle ramps down first: the new profile may rain itself (no overlap, PLAN step 1)
 	dzEnd(now, "weather change")
 	if not blendTo(name, blendH, blendH == 0 or (known and start == now)) then
 		-- try again later, not on every tick (the error would fill the log every few seconds)
 		S.queue = nil
-		S.nextChangeAt = now + 0.5
+		S.nextChangeAt = now + paced(0.5)
 		log("%s  next try %s", clock(now), clock(S.nextChangeAt))
 		return
 	end
 	local from = S.profile or "unknown"
 	S.profile, S.group = name, g.id
 	S.lastApplyAt = now
-	S.blendEndsAt = start + blendH
+	S.blendEndsAt, S.planEndsAt = start + blendH, planEnd
 	S.busyUntil = S.blendEndsAt
 	S.blendStartAt = blendH > 0 and start or nil
-	S.nextChangeAt = S.blendEndsAt + hold
+	S.nextChangeAt = planEnd + hold
 	S.backoff = nil
 	S.rebuildDue = REBUILD_INDOORS
 	log("%s  %s -> %s (%s, %s, %s, blend %.1f h, hold %.1f h, next %s)",
-		clock(now), from, name, reason, S.regime or "-", moodAt(now).name, blendH, hold, clock(S.nextChangeAt))
+		clock(now), from, name, reason, S.regime or "-", moodAt(at or now).name, blendH, hold, clock(S.nextChangeAt))
 	if start > now then log("%s  waits for the running blend, starts %s", clock(now), clock(start)) end
 	-- from an unknown weather nobody knows when the new sky is there: no drizzle, it could fall in the sun
-	if known then dzPlan(now, name, S.blendEndsAt, S.nextChangeAt) end
+	if known then dzPlan(now, name, S.blendEndsAt, S.nextChangeAt, planEnd) end
 end
 
 local function farBlend(name, fromGroup, toGroup)
@@ -800,28 +886,29 @@ local function farBlend(name, fromGroup, toGroup)
 	if fromGroup and math.abs(GROUP_BY_ID[toGroup].level - GROUP_BY_ID[fromGroup].level) >= 2 then
 		blendH = blendH * FAR_STEP_BLEND
 	end
-	return math.min(blendH, MAX_BLEND_H)
+	return paced(math.min(blendH, MAX_BLEND_H))
 end
 
 -- Next step of a running flash storm.
-local function flashStep(now, reason)
+local function flashStep(now, reason, at)
 	local step = table.remove(S.queue, 1)
 	if #S.queue == 0 then S.queue = nil end
 	local name = pickProfile(step[1], S.profile)
-	apply(name, step[2], reason or ("flash storm: " .. step[1]), now, rand(step[3][1], step[3][2]), step[1])
+	apply(name, paced(step[2]), reason or ("flash storm: " .. step[1]), now, paced(rand(step[3][1], step[3][2])), step[1], at)
 end
 
-local function change(now, reason)
-	if S.queue then return flashStep(now, reason) end
+local function change(now, reason, at)
+	at = at or now
+	if S.queue then return flashStep(now, reason, at) end
 	local fromGroup = S.profile and S.group
 	local r = regime()
-	if fromGroup and FLASH.from[fromGroup] and inWindow(hourOf(now), FLASH.window[1], FLASH.window[2])
-		and math.random() < FLASH.chance * r.flash then
+	if fromGroup and FLASH.from[fromGroup] and inWindow(hourOf(at), FLASH.window[1], FLASH.window[2])
+		and dice() < FLASH.chance * r.flash then
 		S.queue = {}
 		for i, st in ipairs(FLASH.steps) do S.queue[i] = st end
-		return flashStep(now, reason)
+		return flashStep(now, reason, at)
 	end
-	local mood = moodAt(now)
+	local mood = moodAt(at)
 	local base = fromGroup and NEXT[fromGroup] or (engineRain() > WET_RAIN and START_WET or START_DRY)
 	local weights = moodWeights(moodWeights(base, mood), r)
 	if fromGroup then
@@ -840,7 +927,7 @@ local function change(now, reason)
 	end
 	local toGroup = weighted(any and allowed or weights)
 	local name = pickProfile(toGroup, S.profile)
-	apply(name, farBlend(name, fromGroup, toGroup), reason or ((fromGroup or "unknown") .. "->" .. toGroup), now, nil, toGroup)
+	apply(name, farBlend(name, fromGroup, toGroup), reason or ((fromGroup or "unknown") .. "->" .. toGroup), now, nil, toGroup, at)
 end
 
 -- Once per night: maybe turn to mist. Missed rolls (load, time jump) are skipped, never late.
@@ -849,12 +936,13 @@ local function fogRoll(now)
 	-- next night, not later the same night: the random time can land after `now` again
 	S.fogRollAt = nextFogRoll(now)
 	if S.fogRollAt - due < 12 then S.fogRollAt = S.fogRollAt + 24 end
-	if now - due > 0.5 or S.locked or S.backoff then return end
+	local roll = dice() -- always: what comes after must not depend on whether this one counts
+	if now - due > JUMP_H or S.locked or S.backoff then return end
 	local fromGroup = S.profile and S.group
 	if fromGroup == "mist" or (not fromGroup and engineRain() > WET_RAIN) then return end
 	local wet = S.lastRainAt and now - S.lastRainAt <= WET_GROUND_H
 	local chance = math.min(1, (NIGHT_FOG.chance[fromGroup or "unknown"] or 0) * regime().fog * (wet and WET_GROUND_FOG or 1))
-	if math.random() >= chance then
+	if roll >= chance then
 		log("%s  night fog roll: no fog (%s, %s%s, chance %.0f%%)", clock(now), fromGroup or "unknown",
 			S.regime or "-", wet and ", wet ground" or "", chance * 100)
 		return
@@ -862,7 +950,7 @@ local function fogRoll(now)
 	S.queue = nil
 	local name = pickProfile("mist", S.profile)
 	apply(name, farBlend(name, fromGroup, "mist"),
-		string.format("night fog%s, chance %.0f%%", wet and " on wet ground" or "", chance * 100), now)
+		string.format("night fog%s, chance %.0f%%", wet and " on wet ground" or "", chance * 100), now, nil, nil, due)
 end
 
 ----------------------------------------------------------------------------------------------
@@ -886,28 +974,39 @@ end
 -- Called after every decision: a save made at any moment holds the state of that moment.
 local function persist()
 	if not SAVE then return end
+	local d, z = S.dice or {}, S.dz or {}
 	local cur = {
 		mw_v = SAVE.version,
 		mw_prof = S.profile and SAVE_IX.profiles[S.profile] or 0,
 		mw_grp = S.profile and SAVE_IX.groups[S.group] or 0,
 		mw_reg = S.regime and SAVE_IX.regimes[S.regime] or 0,
 		mw_regend = S.regime and S.regimeEndsAt or 0,
-		mw_next = S.nextChangeAt or 0,
+		mw_next = S.enabled and S.nextChangeAt or 0,
 		mw_blend = S.blendEndsAt or 0,
+		mw_plan = S.planEndsAt or 0,
 		mw_rain = S.lastRainAt or 0,
+		mw_pace = S.paceSet or 0,
+		mw_pacef = S.pace or 1,
+		mw_dice1 = d[1] or 0, mw_dice2 = d[2] or 0, mw_dice3 = d[3] or 0,
+		mw_fog = S.enabled and S.fogRollAt or 0,
+		mw_wait = S.backoff and 1 or 0,
+		mw_flash = S.queue and #S.queue or 0,
+		mw_dz1 = z.startAt or 0, mw_dz2 = z.inEnd or 0, mw_dz3 = z.holdEnd or 0, mw_dz4 = z.outEnd or 0,
+		mw_dz5 = z.peak or 0, mw_dz6 = z.outFrom or 0,
 	}
 	S.saved = S.saved or {}
 	for k, v in pairs(cur) do
-		if S.saved[k] == nil or math.abs(S.saved[k] - v) > 0.001 then
+		if S.saved[k] ~= v then
 			local ok = call(Variables and Variables.SetGlobal, k, v)
 			if ok then S.saved[k] = v end
 		end
 	end
 end
 
--- Read the state the loaded save holds. The situation comes back whenever it is there; the profile only
--- when its schedule fits the save's clock (a save made right after a time jump, before the director saw it,
--- holds a stale schedule). Returns a short text for the log, nil = nothing usable (state stays unknown).
+-- Read the state the loaded save holds. The situation comes back whenever it is there; the next change and the profile only
+-- when the schedule fits the save's clock (a save made right after a time jump, before the director saw it,
+-- holds a stale schedule). Without a profile (saved before the first change after a load or a quest scene) the next change
+-- still comes when it was due (findings §45). Returns a short text for the log, nil = nothing usable (state stays unknown).
 local function restore(now)
 	if not SAVE or not now or getGlobal("mw_v") ~= SAVE.version then return nil end
 	local got = {}
@@ -919,11 +1018,15 @@ local function restore(now)
 	end
 	local lastRain = getGlobal("mw_rain")
 	if lastRain > 0 and lastRain <= now then S.lastRainAt = lastRain end
+	-- a roll that was missed meanwhile is skipped by fogRoll itself
+	local fog = getGlobal("mw_fog")
+	if fog > 0 and math.abs(fog - now) <= 48 then S.fogRollAt = fog end
 	local name, grp = SAVE.profiles[getGlobal("mw_prof")], SAVE.groups[getGlobal("mw_grp")]
 	local nextAt, blendEnd = getGlobal("mw_next"), getGlobal("mw_blend")
-	if name and PROFILE[name] and grp and GROUP_BY_ID[grp]
-		and nextAt >= now - JUMP_H and nextAt - now <= MAX_HOLD_H + 2 * MAX_BLEND_H + 1 then
-		S.profile, S.group, S.nextChangeAt = name, grp, nextAt
+	local fits = nextAt > 0 and nextAt >= now - JUMP_H and nextAt - now <= MAX_HOLD_H + 2 * MAX_BLEND_H + 1
+	if fits then S.nextChangeAt = nextAt end
+	if fits and name and PROFILE[name] and grp and GROUP_BY_ID[grp] then
+		S.profile, S.group = name, grp
 		S.blendEndsAt = blendEnd > 0 and math.min(blendEnd, now + MAX_BLEND_H) or now
 		if now < S.blendEndsAt and not timePaused() then
 			-- saved during a blend: blend on to the same profile for the rest of it
@@ -933,9 +1036,30 @@ local function restore(now)
 		else
 			-- re-apply on the first tick: resets vanilla's hold timer and makes sure the profile is ours
 			S.lastApplyAt = now - REAPPLY_H
-			S.busyUntil = now + REAPPLY_H -- if it was not ours, this one is a real blend
+			S.busyUntil = now + paced(REAPPLY_H) -- if it was not ours, this one is a real blend
 		end
+		-- what comes next is planned from here (findings §46); a save without it: the end of the blend itself
+		local plan = getGlobal("mw_plan")
+		S.planEndsAt = plan > 0 and math.min(plan, S.blendEndsAt) or S.blendEndsAt
 		got[#got + 1] = string.format("%s (%s)", name, grp)
+		-- a flash storm goes on with the steps it has left; the step before them must be the weather of the save
+		local left = getGlobal("mw_flash")
+		local done = FLASH.steps[#FLASH.steps - left]
+		if left > 0 and done and done[1] == grp then
+			S.queue = {}
+			for i = #FLASH.steps - left + 1, #FLASH.steps do S.queue[#S.queue + 1] = FLASH.steps[i] end
+			got[#got + 1] = "flash storm"
+		end
+		-- so does a drizzle, planned or falling
+		local startAt, outEnd, outFrom = getGlobal("mw_dz1"), getGlobal("mw_dz4"), getGlobal("mw_dz6")
+		if S.drizzleOn and not S.locked and startAt > 0 and now < outEnd and startAt - now <= MAX_HOLD_H + 2 * MAX_BLEND_H + 1 then
+			S.dz = { startAt = startAt, inEnd = getGlobal("mw_dz2"), holdEnd = getGlobal("mw_dz3"), outEnd = outEnd,
+				peak = getGlobal("mw_dz5"), outFrom = outFrom > 0 and outFrom or nil, started = now >= startAt }
+			got[#got + 1] = "drizzle until " .. clock(outEnd)
+		end
+	elseif fits and getGlobal("mw_wait") == 1 then
+		S.backoff = "quest scene before the save"
+		got[#got + 1] = "waiting after a quest scene"
 	end
 	if #got == 0 then return nil end
 	return table.concat(got, ", ")
@@ -953,7 +1077,8 @@ if SAVE then
 	end
 end
 
--- Let go of our profile and wait: the weather now belongs to a quest (or vanilla).
+-- Let go of our profile and wait: the weather now belongs to a quest (or vanilla). The wait is meant for the scene, so on a slow
+-- clock it is as long in real time as on the game's own.
 local function backOff(now, why, waitRange)
 	dzClear(now, "back off")
 	muRelease()
@@ -962,7 +1087,7 @@ local function backOff(now, why, waitRange)
 	S.blendStartAt = nil
 	S.profile, S.queue = nil, nil
 	S.fogRollAt = nextFogRoll(now)
-	S.nextChangeAt = now + rand(waitRange[1], waitRange[2])
+	S.nextChangeAt = now + rand(waitRange[1], waitRange[2]) / math.max(S.pace or 1, S.slow or 1)
 	S.backoff = why
 	log("%s  back off: %s, next change %s", clock(now), why, clock(S.nextChangeAt))
 end
@@ -984,16 +1109,22 @@ local function tick()
 				log("%s  world time paused (dialogue or quest scene), hands off", clock(now))
 				S.pausedTicks = 0
 			end
-			S.wasPaused, S.lastTick = true, now
+			S.wasPaused, S.lastTick, S.lastRate, S.lastReal = true, now, clockRate(), os.clock()
 			S.pausedTicks = (S.pausedTicks or 0) + 1
 			-- longer than a dialogue = a quest scene: our drizzle must not rain into it (the scene's weather wins)
 			if (S.dz or S.dzLast ~= nil) and S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then
 				dzClear(now, "quest scene")
+				persist() -- a save made in the scene holds no drizzle
 			end
 			if S.pausedTicks * TICK_MS / 1000 > SHORT_PAUSE_S then muRelease(); rwRelease() end
 			return
 		end
-		local jumped = S.lastTick and (now - S.lastTick > JUMP_H or now < S.lastTick)
+		-- Time the clock itself has run since the last tick is no jump, however fast: mods speed up the time wheel, and above 720
+		-- game seconds per second every skip looked like a quest's jump (findings §44). A late tick counts, a pause menu does not.
+		local rate, tickS = clockRate(), TICK_MS / 1000
+		local tookS = math.max(tickS, math.min(3 * tickS, os.clock() - (S.lastReal or os.clock())))
+		local ranH = math.max(rate or 0, S.lastRate or 0) * tookS / 3600
+		local jumped = S.lastTick and (now - S.lastTick > JUMP_H + ranH or now < S.lastTick)
 		if S.wasPaused then
 			S.wasPaused = false
 			local pausedS = (S.pausedTicks or 0) * TICK_MS / 1000
@@ -1010,27 +1141,40 @@ local function tick()
 		elseif jumped then
 			backOff(now, string.format("time jump %+.1f h", now - S.lastTick), AFTER_QUEST_H)
 		end
-		S.lastTick = now
-		if not S.nextChangeAt then S.nextChangeAt = now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2]) end
+		clockTick(now)
+		S.lastTick, S.lastRate, S.lastReal = now, rate, os.clock()
+		if not S.nextChangeAt then S.nextChangeAt = now + paced(rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) end
 		if not S.fogRollAt then S.fogRollAt = nextFogRoll(now) end
 		if engineRain() > RAIN_SEEN then S.lastRainAt = now end
 		if not S.regime then
 			setRegime(weighted(engineRain() > WET_RAIN and REGIME_START_WET or REGIME_START_DRY), now, "start")
-		elseif now >= S.regimeEndsAt then
-			setRegime(weighted(regime().next), now, "after " .. S.regime)
 		end
 
-		if now >= S.fogRollAt then
-			fogRoll(now)
-		elseif now >= S.nextChangeAt and not S.locked then
-			change(now)
+		-- In the order things were due: asleep the looks are far apart and two can be due at once. One new weather per look.
+		local done = false
+		for _ = 1, 4 do
+			local nextAt = S.locked and math.huge or S.nextChangeAt
+			if now < math.min(S.regimeEndsAt, S.fogRollAt, nextAt) then break end
+			if S.regimeEndsAt <= S.fogRollAt and S.regimeEndsAt <= nextAt then
+				setRegime(weighted(regime().next), now, "after " .. S.regime, dueAt(S.regimeEndsAt, now))
+			elseif S.fogRollAt <= nextAt then
+				fogRoll(now)
+				done = true
+			else
+				change(now, nil, dueAt(nextAt, now))
+				done = true
+			end
+			if S.lastApplyAt == now then break end
+		end
+		if done then
+			-- the weather has just been decided
 		elseif S.rebuildDue and S.profile and now >= (S.blendEndsAt or 0) and indoors() then
 			S.rebuildDue = false
 			local okR, errR = call(EnvironmentModule and EnvironmentModule.RebuildClouds)
 			log("%s  indoors: clouds rebuilt for %s%s", clock(now), S.profile, okR and "" or (" (ERROR " .. tostring(errR) .. ")"))
 		elseif S.profile and now >= (S.blendEndsAt or 0) and now - (S.lastApplyAt or 0) >= REAPPLY_H then
 			-- hold: reset vanilla's hold timer; same profile, so nothing visible happens
-			if blendTo(S.profile, 1) then S.lastApplyAt = now end
+			if blendTo(S.profile, paced(1)) then S.lastApplyAt = now end
 		end
 		dzTick(now)
 		if S.backoff then muRelease() else muHold() end
@@ -1077,11 +1221,22 @@ function M:OnGameplayStarted()
 	cmReset()
 	S.blendStartAt = nil
 	S.profile, S.lastTick, S.wasPaused, S.backoff, S.queue, S.rebuildDue = nil, nil, false, nil, nil, false
-	S.regime, S.regimeEndsAt, S.lastRainAt, S.nextChangeAt, S.blendEndsAt = nil, nil, nil, nil, nil
+	S.regime, S.regimeEndsAt, S.lastRainAt, S.nextChangeAt, S.blendEndsAt, S.fogRollAt = nil, nil, nil, nil, nil, nil
 	S.saved = {} -- the globals now hold the save's values, not our last writes (also while off: mw_on writes them all)
+	S.lastRate, S.lastReal = nil, nil
+	-- the save's schedule was made with the save's factor; a setting typed in this session comes in at the first tick
+	if SAVE then
+		if not S.paceTyped then S.paceSet = getGlobal("mw_pace") end
+		S.pace = math.max(1, getGlobal("mw_pacef"))
+		-- a fresh start of the game has not seen the clock yet: "auto" stays at the save's factor until it has
+		if S.paceSet < 0 and not S.slow then S.slow = S.pace end
+		-- the save's dice: the same save, the same weather to come. A save without them goes on with ours
+		local d = { getGlobal("mw_dice1"), getGlobal("mw_dice2"), getGlobal("mw_dice3") }
+		if d[1] > 0 and d[2] > 0 and d[3] > 0 then S.dice = d end
+	end
 	local restored = S.enabled and restore(now) or nil
-	S.fogRollAt = now and nextFogRoll(now) or nil
-	if not S.profile then S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil end
+	if not S.fogRollAt then S.fogRollAt = now and nextFogRoll(now) or nil end
+	if not S.nextChangeAt then S.nextChangeAt = now and (now + paced(rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2]))) or nil end
 	if not S.enabled then persist() end -- as in mw_off: a save made while off holds no profile of ours
 	startLoop()
 	wsHold()
@@ -1103,6 +1258,11 @@ local function words(line)
 	return out
 end
 
+local function paceText()
+	local p = S.paceSet or 0
+	return p == 0 and "pace off" or string.format("pace %s = x%.3g", p < 0 and "auto" or "fixed", paceGoal())
+end
+
 function M.Status()
 	local now = worldHours()
 	local state
@@ -1118,6 +1278,7 @@ function M.Status()
 	log("  next change %s, last apply %s", clock(S.nextChangeAt), clock(S.lastApplyAt))
 	log("  fog roll %s, flash steps left %d", clock(S.fogRollAt), S.queue and #S.queue or 0)
 	log("  rain %.3f (engine %.3f), last rain %s", rain(), engineRain(), clock(S.lastRainAt))
+	log("  clock x%.3g (game x%d), %s", clockRate() or 0, GAME_CLOCK, paceText())
 	local d = S.dz
 	log("  drizzle %s%s", S.drizzleOn and "on" or "off", d and string.format(": %s to %s, peak %.3f, now %s",
 		clock(d.startAt), clock(d.outEnd), d.peak, S.dzLast and string.format("%.3f", S.dzLast) or "-") or ", none planned")
@@ -1141,7 +1302,7 @@ function M.SetLine(line)
 	end
 	local now = worldHours()
 	if not now then log("mw_set: no game time yet"); return end
-	apply(name, math.max(0, blendH or PROFILE[name].blend), "mw_set", now)
+	apply(name, math.max(0, blendH or paced(PROFILE[name].blend)), "mw_set", now)
 	persist()
 end
 
@@ -1187,7 +1348,7 @@ function M.On()
 	local now = worldHours()
 	S.profile, S.lastTick, S.wasPaused, S.queue = nil, now, false, nil
 	S.fogRollAt = now and nextFogRoll(now) or nil
-	S.nextChangeAt = now and (now + rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2])) or nil
+	S.nextChangeAt = now and (now + paced(rand(AFTER_LOAD_H[1], AFTER_LOAD_H[2]))) or nil
 	startLoop()
 	wsHold()
 	persist()
@@ -1212,13 +1373,13 @@ function M.Drizzle(line)
 		local skyAt = now
 		if not S.profile or DRIZZLE_PROFILE[S.profile] ~= "grey" then
 			-- drizzle needs a grey sky without rain of its own: blend there quickly first
-			local name = DRIZZLE_GREY[math.random(#DRIZZLE_GREY)]
-			apply(name, DRIZZLE_NOW_BLEND, "mw_drizzle now", now)
+			local name = DRIZZLE_GREY[1 + math.floor(dice() * #DRIZZLE_GREY)]
+			apply(name, paced(DRIZZLE_NOW_BLEND), "mw_drizzle now", now)
 			if S.profile ~= name then return end -- the game refused the blend (apply logged it)
 			S.dz = nil -- the roll apply may have made; the forced one below starts as soon as the sky is grey
 			skyAt = S.blendEndsAt
 		end
-		dzPlan(now, S.profile, skyAt, S.nextChangeAt or now, true)
+		dzPlan(now, S.profile, skyAt, S.nextChangeAt or now)
 		return
 	end
 	log("drizzle %s (mw_drizzle on|off|now)", S.drizzleOn and "on" or "off")
@@ -1232,6 +1393,27 @@ function M.Shine(line)
 	log("wet shine %s (mw_shine on|off)", S.wsBase ~= nil and "on" or "off")
 end
 
+-- mw_pace [auto|off|1-15]: faster weather for a slow clock (time mods). Kept in the saves made from now on.
+function M.Pace(line)
+	local v = words(line)[1]
+	local set = v == "auto" and -1 or v == "off" and 0 or tonumber(v)
+	if set then
+		S.paceSet, S.paceTyped = set > 0 and math.max(1, math.min(MAX_PACE, set)) or set < 0 and -1 or 0, true
+		local r, now = clockRate(), worldHours()
+		if r and r <= GAME_CLOCK then S.slow = GAME_CLOCK / r end
+		if now then
+			repace(now)
+			persist()
+		end
+	end
+	log("%s, the clock runs x%.3g (game x%d)", paceText(), clockRate() or 0, GAME_CLOCK)
+	if set == nil then
+		log("  mw_pace auto: weather as often as without a time mod")
+		log("  mw_pace 1-%d: that many times faster, off: with the clock", MAX_PACE)
+	end
+end
+
+System.AddCCommand("mw_pace", "MoodyWeather.Pace('%line')", "MoodyWeather: [auto|off|1-15] faster weather for a slow clock")
 System.AddCCommand("mw_shine", "MoodyWeather.Shine('%line')", "MoodyWeather: [on|off] wet ground mirrors the sky")
 System.AddCCommand("mw_drizzle", "MoodyWeather.Drizzle('%line')", "MoodyWeather: [on|off|now] drizzle on the grey, dry profiles")
 System.AddCCommand("mw_status","MoodyWeather.Status()", "MoodyWeather: show director state")
@@ -1244,4 +1426,4 @@ System.AddCCommand("mw_on", "MoodyWeather.On()", "MoodyWeather: take weather ove
 
 local okL, errL = pcall(UIAction.RegisterEventSystemListener, M, "System", "OnGameplayStarted", "OnGameplayStarted")
 if not okL then log("ERROR: cannot listen for OnGameplayStarted: %s", tostring(errL)) end
-log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle, mw_shine")
+log("loaded: mw_status, mw_set, mw_next, mw_regime, mw_lock, mw_off, mw_on, mw_drizzle, mw_shine, mw_pace")

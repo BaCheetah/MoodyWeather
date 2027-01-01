@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+- **Your save remembers the weather to come**: load it again and the same storm comes, at the same time. Until now every load rolled the weather anew, so a storm you had seen coming could be gone. A drizzle and a flash storm now go on after a load, too. A quest scene that runs differently can still change the plan, and saves made before 1.2.2 roll once more on their first load. For other weather after a load type `mw_next`.
+- **Asleep or awake, the same weather**: changes are planned from the hour they were due, not from the moment the mod noticed them while the time wheel was turning.
+- **Weather for a slowed clock**: mods that slow down time slow the weather down too, so in real time the same weather could last for days of play. `mw_pace auto` in the console makes it change as often as without such a mod, `mw_pace 1-15` sets the speed by hand. It is off unless you switch it on, and your saves remember it.
+- **A very fast clock is no quest**: a mod that runs the game's clock more than 720 times as fast, for example while you sleep, looked like a quest's time jump, and the weather paused for some game hours. It now simply goes on. The game's own time wheel was never affected.
+- **After a quest scene** the weather waits just as long in real time on a slowed clock as on the normal one.
+- `mw_status` shows how fast the clock runs.
+
 ## 1.2.1
 - **No more drizzle in sunshine**: the drizzle also fell in three of the game's cloudy weathers that let a lot of sun through by day. By day it now only falls under grey skies; in those three it keeps to the night.
 - **Showers end before the sun comes out**: heavy showers could clear straight into a blue sky while it was still raining. They now run out under a dark, dry overcast first, as storms already did.

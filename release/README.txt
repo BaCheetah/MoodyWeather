@@ -31,7 +31,9 @@ GOOD TO KNOW
   - Nothing to fear for your settings or saves. No graphics option is touched, and you can
     add or remove it at any time.
   - Works with mods that change how weather looks (rain, clouds, sky) and with regular Mods
-    folder mods.
+    folder mods. Playing with a mod that slows down time? The weather follows the game's
+    clock, so it slows down too: in real time one weather can last for hours. Type mw_pace
+    auto once in the console and it changes as often as usual.
 
 UNINSTALL
 ---------
@@ -53,10 +55,12 @@ CONSOLE (optional, open it with ~)
   mw_drizzle [on|off|now]                    drizzle on, off, or right now under a grey sky
   mw_shine [on|off]                          wet streets that mirror the sky, or the game's
                                              own look
+  mw_pace [auto|off|1-15]                    faster weather for mods that slow down time;
+                                             auto = as often as without such a mod
   mw_off / mw_on                             hand the weather back to vanilla / take it over
                                              again
-  These switches last until you quit the game. Every decision is logged to kcd.log with the
-  tag [MoodyWeather].
+  mw_pace is kept in your saves, the other switches last until you quit the game. Every
+  decision is logged to kcd.log with the tag [MoodyWeather].
 
 LINKS
 -----

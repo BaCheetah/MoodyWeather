@@ -502,6 +502,7 @@ Question: can the director put its state (profile, group, regime, next change) i
   no crashcatch): **no `PANIC` line in any log**, every session ended with `Quit requested by
   C_UISaveLoad::ExitGame(), exit code: 0`. The longest session ran 7.6 h. Together with the 40 min above this
   supports the fix (the panics came ~1-2 h apart before it).
+- Follow-up (2027-01-01): no `PANIC` line in any of the 545 logs since 2026-12-10, play sessions and bot runs together. Closed.
 
 ## 29. "Often standing in fog": the director's fog share in a real play day (2026-12-10, offline, kcd.log of 2026-12-09/10 + `tools/weather_sim.py`)
 - User (2026-12-10, after ~13 h of play): it felt like standing in fog very often, and since KCD2 also draws fog
@@ -753,3 +754,79 @@ Question: can the director put its state (profile, group, regime, next change) i
 - What it changes: only the 42 fog variables. `Volumetric fog 2: Global fog density` 15 from 04:30 to 07:00 in every profile (at 06:00 vanilla has 2-13 in the weathers we use, only `foggy_drizzly_B` has 15 anyway), back to vanilla by 07:30; **15 all day in every rain profile** (vanilla 3-8). Quest profiles are changed too: morning fog in all, `q_M02_dark_woods` 0 -> 15 all day.
 - Priorities for the vanilla draw: `foggy_storm` 0.3 -> 0.2, `foggy_storm_B` 0.2 -> 0, `foggy_drizzly` 0.1 -> 0.2, `cloudless_sunny` 0.2 -> 0.1, and a new `cloudy_frequent_showers_C` (0.2, a copy of `cloudy_frequent_showers` at the end of the list). Vanilla's rain share by priority stays 0.33 -> 0.32. MoodyWeather draws by its own weights, so none of this counts while it runs.
 - **Together with MoodyWeather**: no file in common (our pak holds one Lua script), the load order does not matter, profile names and hold times are unchanged. The visible result is their fog under our weather: thick fog every morning, also on clear days, and thick fog in every rain. A matter of taste, not a fault.
+
+## 44. Mods that slow the clock: days of sun are normal then, and a very fast time wheel stops the director (2026-12-31, player report "15 hours, only sun with some clouds" on 1.2.1; offline, the real script in LuaJIT)
+- **What such mods do** (Nexus pages read, no file looked at): `Calendar.SetWorldTimeRatio` from the game's 15 down to 1-10: "Real Time Mode" (1423, 1 / 2 / 4 / 7), "Real Time Balance" (3229, 1 / 5 / 10), "Rebalanced Time Scale" (899), "Game Time Speed Commands" (1277). "Change skip wheel speed" (3007) makes the wheel for sleeping and waiting faster or slower, "TimeWheel Framework" (4274) runs it at 600 by default.
+- **Everything of ours is in game hours**, as vanilla's own draw every 4 h: at 1:1 a hold of 3-7 h takes 3-7 real hours, a high of 18-48 h as many real ones (at 15x: 1.2-3.2), a blend of 1.5 h one and a half.
+- 15 real hours of play, 200-300 runs each, share that only ever saw clear, fair, cloudy or mist:
+
+  | clock | no sleep | 8 h of sleep every 3 real hours, game's wheel (108) | the same, wheel at 750 or more |
+  |---|---|---|---|
+  | 15 (game) | **0 %** | 0 % | 0 % |
+  | 5 | 1 % | 0 % | 1 % |
+  | 3 | 5 % | 1 % | 9 % |
+  | 2 | 15 % | 1 % | - |
+  | **1 (real time)** | **31 %** | 7 % | **52-57 %** |
+
+  So at the game's own speed it cannot be chance (then the mod does not run, `mw_status` tells); at real time it is normal. The last column counts only our own weather; what vanilla shows while we wait is not in it.
+- **A fault of ours: above 720 game seconds per real second (`JUMP_H` = 1 h between two ticks of 5 s) every skip looks like the time jump of a quest scene.** Back-off, profile unknown, next change 2-4 game hours later. At 15x that is 8-16 minutes and nobody notices (5 % of the play time), at 5x 16 %, at 3x 27 %, **at 1:1 the director waits 73 % of the time**. 600 and 700 are still fine, but close: a late tick is enough.
+  So far only in the fake game. Open in the real one: what a faster wheel does to `GetWorldTimeRatio()` and to our timers. By the help texts the wheel runs in fixed steps (`wh_pl_SkipTimeStep`, `_MaxFPS`, `_MaxUpdatesPerFrame`) with its own top speed (`wh_pl_SkipTimeMaxWorldTimeRatio`); a mod that only raises the frame rate may never reach the limit. Test ready: MoodyBot `experiments/clock_wheel.py` (`wh_pl_ForcedSkipTime 6` starts a skip from the console).
+- **Built for 1.2.2** (tests: `tests/test_clock.py`, 14, 1.2.1 fails 12 of them):
+  - A jump is only what the clock does not explain: more than `JUMP_H` beyond clock rate x time since the last tick (the higher rate of the two ticks; at most 15 s, so a pause menu explains nothing). A cutscene's 15 h at 15x or right after a sleep still backs off.
+  - The wait after a quest scene or jump is divided by how much slower than 15 the clock runs: 8-16 real minutes at every speed.
+  - **`mw_pace auto | off | 1-15`**: holds, blends, situations and drizzle are divided by the factor, `auto` = 15 / clock rate (a rate counts when two ticks in a row show it). Clock times stay: night fog and its burn-off, moods, drizzle in the dark. Off by default: who plays in real time may want weather in real time. Kept in the save (`mw_pace`, `mw_pacef` = the factor the schedule was made with); typed in a session it wins over an older save.
+  - With the pace off and the game's clock the log and the save are identical to 1.2.1 line by line (6 seeds, about 65 game days each).
+  - 15 real hours at 1:1, 200 runs: off 3.3 changes, 30 % only sun and clouds; **auto 45-48 changes, 0 %** (game's clock: 50); a wheel at 1500 no longer costs anything (7 % as with the game's wheel, before 57 %).
+- The clock cannot run backwards (`SetWorldTime` ignores that, MoodyBot FINDINGS), so a slowed clock never triggers the back-off by itself.
+- Check script: `notes/time_mods/ratio.py` (local): `<ratio> <rest every real h, 0 = none> <game h> <wheel> <runs> [auto]`, from the repo folder.
+
+## 45. A storm gone after a reload: the save did not hold the weather to come (2027-01-01, user report; kcd.log of 2026-12-29 on 1.2.1, then offline, the real script in LuaJIT; built for 1.2.2)
+- **The case** (day 97): loaded at 00:03, autosave at 00:17. 00:36 overcast, 04:57 `overcast->brewing` during a skip, 07:13 after the skip, storm due 07:23. Autosave of 00:17 loaded again: next change 01:42 instead of 00:36, `cloudy`, no storm. Not a flash storm, and nothing in progress was lost: the save is from 4.7 h before the storm, and everything after it was drawn anew.
+- **Three reasons**, in the code of 1.2.1:
+  1. The dice (`math.random`, seeded with the clock) were not in the save: every load was another future. From `brewing` the storm itself is a draw too, unless it is a flash storm.
+  2. `restore()` took `mw_next` only together with a profile. A save made while the profile is unknown (after a load or a quest scene, before the first change) rolled its next change again, 0.5-2 h.
+  3. Flash storm steps, drizzle plan and fog roll time were not written (§23).
+- **Reason 2 is the normal case**: loads in the user's own sessions since 2026-12-20: 69 (24 saves) brought back only the situation, 23 (14 saves) the weather. The page's "loading continues the same weather" promised too much.
+- **Built for 1.2.2** (tests: `tests/test_save.py`, 12; 1.2.1 fails all but the last two):
+  - Own dice (Wichmann-Hill, three numbers below 30323, products below 2^24, so exact in the game's single floats and in the globals of §23); `weighted` goes over sorted keys, `pairs()` may have another order after a restart.
+  - 12 more globals: `mw_dice1-3`, `mw_fog`, `mw_wait` (the wait after a quest scene), `mw_flash`, `mw_dz1-6`. `mw_next` counts without a profile too. Format number unchanged: older saves keep their weather and schedule, only their dice are rolled on the first load.
+  - **Planned from the hour a change was due, not from the look that found it** (`dueAt`), and in the order things were due. Asleep the looks are further apart, so the same save brought another weather asleep than awake (saved, slept, annoyed, loaded again, awake: the reported case).
+  - A decision always takes the same number of dice, whatever comes of it (drizzle, fog roll).
+  - A quest scene longer than a dialogue also takes the drizzle out of the save.
+- **Measured** (400 saves from a play day, every load a new start of the game):
+
+  | the same save | 1.2.1 | 1.2.2 |
+  |---|---|---|
+  | loaded, against the game that went on: same weathers over 24 h | 2 of 400, 74 of 155 storms lost | **398 of 400**, changes at most 0.02 h apart, 0 of 140 storms lost |
+  | slept 24 h against awake, looks 0.15 h apart | 1 of 100 | **392 of 400**, 0 of 108 storms lost (without `dueAt` 344 of 400, 4 of 100) |
+  | the same, looks 0.35 h apart | - | 378 of 400, 1 of 109 storms lost (without `dueAt` 259 of 400, 8 of 94) |
+
+  The weather itself stays: brewing + storm 5.95 % of the time in both (3 x 400 runs of 19 days each, +-0.05).
+- Limits: a quest scene or dialogue that runs differently after the load shifts the plan, so the weather can part from there. A reload no longer changes bad weather (`mw_next` does).
+- **Looks during a skip** (own sessions of December, 47 changes at about x2500): a change came 0-10 game minutes after it was due, median 3. So our timers run much denser there than every 5 real seconds (at x2500 those would be 3.5 h apart), and the game's own wheel never reaches `JUMP_H`. That answers the open question of §44 for this setup.
+- Not yet seen in the game: the new globals in a real save, a drizzle across a load.
+- First prototype and its scripts: `notes/keep_weather/` (local).
+
+## 46. 1.2.2 in the real game: a save keeps the weather, one fault cured (2027-01-01, 07:22-09:05, MoodyBot night 23 block W, `experiments/weather_saves.py`)
+Pool save of 2026-12-03, saved only in the bot's own playline. Every load is a new start of the game.
+- **A save from before 1.2.2** (no globals of ours) loads clean: dice rolled once, situation and next change drawn, no error.
+- **The same save, the same weather**: 16 game hours after the load (clock at 300x), four changes:
+
+  | run | changes | largest distance |
+  |---|---|---|
+  | the game that went on | 18:05 fair, 00:46 clear, 02:51 night fog, then Henry died | - |
+  | loaded, 1st | 18:02 fair, 00:43 clear, 02:48 night fog, 04:53 clear | 0.05 h |
+  | loaded, 2nd | the same four | 0.02 h |
+  | loaded, slept the 16 h on the wheel | the same four | 0.26 h |
+- **Saved in a drizzle**: "drizzle until day 54 19:20" in the log of the load, the rain then the same to the third digit every quarter of an hour, the end at the same minute (19:21).
+- **Saved in a flash storm that builds up**: goes on with the three steps left.
+  - **Fault found**: storm at the same minute, but the next steps 0.6 h later than in the game that went on. In the first game hour after a load a change waits for our own first blend (`busyUntil`). What comes next is counted from the plan without that wait (`planEndsAt`);
+    the save held only the end of the blend with the wait in it. So a save made in such a blend brought the same weathers up to an hour late. Cured with one more global, `mw_plan` (older saves: as before). `test_saved_while_a_change_waits` fails on the build of 2027-01-01 02:51 and is green now.
+  - **With the cure, the same test again**: storm, passing, fair at 17:43 / 19:33 / 20:24 in the game that went on, 17:40 / 19:30 / 20:30 after the load: at most 0.1 h apart (one look at 120x is 0.17 h).
+- **Time wheel**: `wh_pl_ForcedSkipTime` does nothing in the release build (also no message). With real keys (T, W for each further hour, E): 6 h in 8-10 s, so about 2 200 to 3 300 game seconds per real one, while `Calendar.GetWorldTimeRatio()` says 37 to 58.
+  The director looks every 0.4-0.6 game hours meanwhile, below `JUMP_H`. `wh_pl_SkipTimeMaxWorldTimeRatio` at 720, 1500 and 3000 changes nothing (6 h in 8-10 s each): that is not the value that makes the wheel fast. No false time jump in any run.
+- **With the real mods "Real Time Mode" (1423, file 1.0) and "Change skip wheel speed" (3007, file 3)**: clock x1 seen within ten seconds after the load. `mw_pace auto`: next change after 5 game minutes instead of 75. 6 h on the wheel in 8 s (`wh_pl_SkipTimeMaxFPS` 720), no false jump.
+  Asleep with `auto` the weather runs 15 times as often too (24 changes in 6 h): nobody sees them, each is a soft blend of the game.
+- **After a quest scene at 1:1**: `IsWorldTimePaused` answered with true by hand, 12 s: "short pause, schedule kept"; 75 s: "back off", next change 10 minutes later in the game and in real time (at the game's clock 2-4 h = 8-16 real minutes). At the normal clock the user's own session of
+  2027-01-01 02:53 shows both (two short pauses, four scenes), no error in 67 minutes of play on 1.2.2. There was no load in it, so nothing to compare.
+- Not tried: a whole quest talk by key presses (it waits for answers), a storm across a save at 1:1.
